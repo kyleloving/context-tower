@@ -3,7 +3,7 @@ import { palette } from './tower.mjs';
 
 const names = {
     system: 'System',
-    tools: 'Tools',
+    tools: 'Tool definitions',
     query: 'You',
     assistant: 'Assistant',
     result: 'Result',
@@ -13,10 +13,27 @@ const names = {
 };
 const fmt = (n) => (n == null ? '—' : n < 1000 ? String(n) : Number((n / 1000).toFixed(1)) + 'k');
 const color = (s, c, bold = false) => '\x1b[' + (bold ? '1;' : '') + '38;5;' + c + 'm' + s + '\x1b[0m';
-const accent = 115,
-    muted = 109,
+const accent = 122,
+    muted = 246,
     white = 254,
     gold = 222;
+
+// Round cumulative boundaries so many tiny messages cannot overflow the meter.
+export function meter(blocks, capacity, width, live = 0) {
+    if (!capacity) return color('┄'.repeat(width), 240);
+    let used = 0,
+        filled = 0,
+        bar = '';
+    function segment(tokens, type) {
+        used += tokens;
+        const end = Math.min(width, Math.round((width * used) / capacity));
+        if (end > filled) bar += color('━'.repeat(end - filled), palette[type] ?? muted);
+        filled = end;
+    }
+    for (const block of blocks) segment(block.tokens, block.type);
+    segment(live, 'assistant');
+    return bar + color('━'.repeat(width - filled), 239);
+}
 
 // Keep small blocks clickable. Distribute remaining rows by token count.
 export function allocate(items, height, selected) {
@@ -234,20 +251,25 @@ export function createPanel(tui, ui, handle, kit) {
         const ratio = v.capacity ? total / v.capacity : 0;
         row(
             pair(
-                color(archive ? 'ARCHIVE' : 'CONTEXT', accent, true),
-                color(panel.focused ? 'Esc  Back' : 'F4  Manage', muted),
+                color('▂▄▆ ', accent) + color(archive ? 'ARCHIVE' : 'CONTEXT', white, true),
+                color(panel.focused ? 'Esc' : 'F4', accent, true) +
+                    color(panel.focused ? ' Back' : ' Manage', muted),
             ),
             'toggle',
         );
         row();
         row(
             pair(
-                color(fmt(total) + (v.capacity ? ' / ' + fmt(v.capacity) : ' tokens'), white, true),
-                color(v.capacity ? Math.round(100 * ratio) + '%' : 'est.', muted),
+                color(fmt(total), white, true) +
+                    color(v.capacity ? ' / ' + fmt(v.capacity) + ' tokens' : ' tokens', muted),
+                color(
+                    v.capacity ? Math.round(100 * ratio) + '%' : 'est.',
+                    ratio >= 0.9 ? gold : accent,
+                    true,
+                ),
             ),
         );
-        const fill = Math.min(w, Math.round(w * ratio));
-        row(color('━'.repeat(fill), ratio > 0.9 ? gold : accent) + color('━'.repeat(w - fill), 239));
+        row(meter(v.blocks, v.capacity, w, live));
         row(pair(color('Matching prefix', muted), fmt(v.prefix?.tokens)));
         row(
             pair(
@@ -289,11 +311,20 @@ export function createPanel(tui, ui, handle, kit) {
             const label = archive ? b.title : b.id === 'stream' ? 'Writing…' : (names[b.type] ?? 'Other');
             const cold = !archive && (!v.prefix || items.length - 1 - items.indexOf(b) >= v.prefix.count);
             const flag = b.pinned ? '◆' : b.edited ? '*' : cold ? '~' : ' ';
-            const bar = color(active ? '▐██ ' : ' ██ ', tint);
-            const name =
-                color(active ? '› ' : '  ', accent) + color(clean(label), active ? white : tint, active);
-            row(pair(bar + name, color(flag + ' ' + fmt(b.tokens), active ? white : muted)), b);
-            for (let i = 1; i < rows; i++) row(bar, b);
+            const bar = color('██ ', tint);
+            const count = flag + ' ' + fmt(b.tokens);
+            const title = clean(label);
+            const selectedLine = pair(' › ' + title, count + ' ');
+            const highlight = (s) => '\x1b[1;38;5;16;48;5;' + tint + 'm' + s + '\x1b[0m';
+            row(
+                active ? highlight(selectedLine) : pair(bar + color(title, tint, true), color(count, muted)),
+                b,
+            );
+            const subtitle = clean(b.title ?? '');
+            const caption = !archive && subtitle !== title ? color(subtitle, muted) : '';
+            for (let i = 1; i < rows; i++) {
+                row(bar + (i === 1 ? caption : ''), b);
+            }
         }
         while (lines.length < h - (detail ? 8 : 2)) row();
         rule();
@@ -332,7 +363,7 @@ export function createPanel(tui, ui, handle, kit) {
                 const targets = [];
                 for (const [key, label] of entries) {
                     const start = visibleWidth(s);
-                    s += color(key, accent, true) + ' ' + label + '  ';
+                    s += color(key, accent, true) + ' ' + color(label, white) + '  ';
                     targets.push({ start, end: visibleWidth(s), key });
                 }
                 row(s, targets);

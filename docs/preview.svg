@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1070 760" width="1070" height="760" role="img" aria-label="Pi session with Context Tower open. An earlier CSV import question is selected.">
+<rect width="1070" height="760" rx="18" fill="#0d1421"/>
+<path fill="#121e2e" d="M715 53H1070V742Q1070 760 1052 760H715Z"/>
+<path stroke="#29374a" d="M0 53H1070"/>
+<path fill="#17283c" d="M25 101h690v44H25zM25 365h690v44H25z"/>
+<path fill="#66e5ce" d="M25 101h3v44h-3zM25 365h3v44h-3z"/>
+<path fill="#64eed1" d="M26 24h6v12h-6zM35 18h6v18h-6zM44 12h6v24h-6z"/>
+<g font-family="Cascadia Mono,DejaVu Sans Mono,monospace" font-size="16.5" xml:space="preserve">
+<text x="66" y="33" fill="#f2f7ff" font-weight="bold">Context Tower</text><text x="1044" y="33" text-anchor="end" fill="#95a8c3" font-size="14">Pi  /  Sample session</text>
+<rect x="719" y="68" width="1" height="22" fill="#64eed1"/>
+<text x="725" y="85" fill="#64eed1" textLength="50" lengthAdjust="spacingAndGlyphs"> ▂▄▆ </text>
+<text x="775" y="85" fill="#f2f7ff" font-weight="bold" textLength="70" lengthAdjust="spacingAndGlyphs">CONTEXT</text>
+<text x="955" y="85" fill="#64eed1" font-weight="bold" textLength="30" lengthAdjust="spacingAndGlyphs">Esc</text>
+<text x="985" y="85" fill="#a0afc4" textLength="50" lengthAdjust="spacingAndGlyphs"> Back</text>
+<rect x="719" y="90" width="1" height="22" fill="#64eed1"/>
+<text x="25" y="129" fill="#d5deeb" textLength="690" lengthAdjust="spacingAndGlyphs"> How can we reduce memory use in the CSV importer?                   </text>
+<rect x="719" y="112" width="1" height="22" fill="#64eed1"/>
+<text x="735" y="129" fill="#f2f7ff" font-weight="bold" textLength="40" lengthAdjust="spacingAndGlyphs">1.7k</text>
+<text x="775" y="129" fill="#a0afc4" textLength="140" lengthAdjust="spacingAndGlyphs"> / 4.1k tokens</text>
+<text x="1005" y="129" fill="#64eed1" font-weight="bold" textLength="30" lengthAdjust="spacingAndGlyphs">40%</text>
+<rect x="719" y="134" width="1" height="22" fill="#64eed1"/>
+<rect x="735" y="144" width="40" height="4" fill="#87b2bf"/>
+<rect x="775" y="144" width="50" height="4" fill="#b4aeff"/>
+<rect x="825" y="144" width="10" height="4" fill="#85d8ff"/>
+<rect x="835" y="144" width="20" height="4" fill="#ffc080"/>
+<rect x="855" y="144" width="180" height="4" fill="#384556"/>
+<rect x="719" y="156" width="1" height="22" fill="#64eed1"/>
+<text x="735" y="173" fill="#a0afc4" textLength="150" lengthAdjust="spacingAndGlyphs">Matching prefix</text>
+<text x="885" y="173" fill="#d5deeb" textLength="150" lengthAdjust="spacingAndGlyphs">           1.5k</text>
+<text x="25" y="195" fill="#d5deeb" textLength="690" lengthAdjust="spacingAndGlyphs"> The import job keeps every row in memory. Two changes will bring    </text>
+<rect x="719" y="178" width="1" height="22" fill="#64eed1"/>
+<text x="735" y="195" fill="#a0afc4" textLength="150" lengthAdjust="spacingAndGlyphs">Last cache read</text>
+<text x="885" y="195" fill="#d5deeb" textLength="150" lengthAdjust="spacingAndGlyphs">              0</text>
+<text x="25" y="217" fill="#d5deeb" textLength="690" lengthAdjust="spacingAndGlyphs"> peak usage down:                                                    </text>
+<rect x="719" y="200" width="1" height="22" fill="#64eed1"/>
+<rect x="735" y="211" width="300" height="1" fill="#384556"/>
+<rect x="719" y="222" width="1" height="22" fill="#64eed1"/>
+<rect x="735" y="222" width="20" height="22" fill="#ffc080"/>
+<text x="765" y="239" fill="#ffc080" font-weight="bold" textLength="90" lengthAdjust="spacingAndGlyphs">Assistant</text>
+<text x="985" y="239" fill="#a0afc4" textLength="50" lengthAdjust="spacingAndGlyphs">~ 156</text>
+<text x="35" y="261" fill="#d7b4fe" textLength="30" lengthAdjust="spacingAndGlyphs">1. </text>
+<text x="65" y="261" fill="#d5deeb" textLength="650" lengthAdjust="spacingAndGlyphs">Stream the CSV one line at a time.                               </text>
+<rect x="719" y="244" width="1" height="22" fill="#64eed1"/>
+<rect x="735" y="244" width="20" height="22" fill="#ffc080"/>
+<text x="765" y="261" fill="#a0afc4" textLength="260" lengthAdjust="spacingAndGlyphs">Start with the boundary ca</text>
+<text x="1025" y="261" fill="#d5deeb" textLength="10" lengthAdjust="spacingAndGlyphs">…</text>
+<text x="35" y="283" fill="#d7b4fe" textLength="30" lengthAdjust="spacingAndGlyphs">2. </text>
+<text x="65" y="283" fill="#d5deeb" textLength="650" lengthAdjust="spacingAndGlyphs">Write batches of 500 rows to the database.                       </text>
+<rect x="719" y="266" width="1" height="22" fill="#64eed1"/>
+<rect x="735" y="266" width="20" height="22" fill="#85d8ff"/>
+<text x="765" y="283" fill="#85d8ff" font-weight="bold" textLength="30" lengthAdjust="spacingAndGlyphs">You</text>
+<text x="995" y="283" fill="#a0afc4" textLength="40" lengthAdjust="spacingAndGlyphs">  28</text>
+<rect x="719" y="288" width="1" height="22" fill="#64eed1"/>
+<rect x="735" y="288" width="20" height="22" fill="#ffc080"/>
+<text x="765" y="305" fill="#ffc080" font-weight="bold" textLength="90" lengthAdjust="spacingAndGlyphs">Assistant</text>
+<text x="985" y="305" fill="#a0afc4" textLength="50" lengthAdjust="spacingAndGlyphs">  157</text>
+<text x="25" y="327" fill="#d5deeb" textLength="690" lengthAdjust="spacingAndGlyphs"> That keeps memory proportional to the batch size.                   </text>
+<rect x="719" y="310" width="1" height="22" fill="#64eed1"/>
+<rect x="735" y="310" width="20" height="22" fill="#ffc080"/>
+<text x="765" y="327" fill="#a0afc4" textLength="260" lengthAdjust="spacingAndGlyphs">The import job keeps every</text>
+<text x="1025" y="327" fill="#d5deeb" textLength="10" lengthAdjust="spacingAndGlyphs">…</text>
+<rect x="719" y="332" width="1" height="22" fill="#64eed1"/>
+<rect x="735" y="332" width="300" height="22" fill="#85d8ff"/>
+<text x="735" y="349" fill="#0b1527" font-weight="bold" textLength="300" lengthAdjust="spacingAndGlyphs"> › You                     32 </text>
+<rect x="719" y="354" width="1" height="22" fill="#64eed1"/>
+<rect x="735" y="354" width="20" height="22" fill="#b4aeff"/>
+<text x="765" y="371" fill="#b4aeff" font-weight="bold" textLength="160" lengthAdjust="spacingAndGlyphs">Tool definitions</text>
+<text x="985" y="371" fill="#a0afc4" textLength="50" lengthAdjust="spacingAndGlyphs">  680</text>
+<text x="25" y="393" fill="#d5deeb" textLength="690" lengthAdjust="spacingAndGlyphs"> Which cases should we test first?                                   </text>
+<rect x="719" y="376" width="1" height="22" fill="#64eed1"/>
+<rect x="735" y="376" width="20" height="22" fill="#b4aeff"/>
+<text x="765" y="393" fill="#a0afc4" textLength="260" lengthAdjust="spacingAndGlyphs">read · bash · edit · write</text>
+<rect x="719" y="398" width="1" height="22" fill="#64eed1"/>
+<rect x="735" y="398" width="20" height="22" fill="#b4aeff"/>
+<rect x="719" y="420" width="1" height="22" fill="#64eed1"/>
+<rect x="735" y="420" width="20" height="22" fill="#b4aeff"/>
+<text x="25" y="459" fill="#d5deeb" textLength="690" lengthAdjust="spacingAndGlyphs"> Start with the boundary cases.                                      </text>
+<rect x="719" y="442" width="1" height="22" fill="#64eed1"/>
+<rect x="735" y="442" width="20" height="22" fill="#b4aeff"/>
+<rect x="719" y="464" width="1" height="22" fill="#64eed1"/>
+<rect x="735" y="464" width="20" height="22" fill="#87b2bf"/>
+<text x="765" y="481" fill="#87b2bf" font-weight="bold" textLength="60" lengthAdjust="spacingAndGlyphs">System</text>
+<text x="985" y="481" fill="#a0afc4" textLength="50" lengthAdjust="spacingAndGlyphs">  603</text>
+<text x="35" y="503" fill="#d7b4fe" textLength="20" lengthAdjust="spacingAndGlyphs">- </text>
+<text x="55" y="503" fill="#d5deeb" textLength="660" lengthAdjust="spacingAndGlyphs">499 rows: one partial batch                                       </text>
+<rect x="719" y="486" width="1" height="22" fill="#64eed1"/>
+<rect x="735" y="486" width="20" height="22" fill="#87b2bf"/>
+<text x="765" y="503" fill="#a0afc4" textLength="220" lengthAdjust="spacingAndGlyphs">System / skill catalog</text>
+<text x="35" y="525" fill="#d7b4fe" textLength="20" lengthAdjust="spacingAndGlyphs">- </text>
+<text x="55" y="525" fill="#d5deeb" textLength="660" lengthAdjust="spacingAndGlyphs">500 rows: one full batch                                          </text>
+<rect x="719" y="508" width="1" height="22" fill="#64eed1"/>
+<rect x="735" y="508" width="20" height="22" fill="#87b2bf"/>
+<text x="35" y="547" fill="#d7b4fe" textLength="20" lengthAdjust="spacingAndGlyphs">- </text>
+<text x="55" y="547" fill="#d5deeb" textLength="660" lengthAdjust="spacingAndGlyphs">501 rows: one full batch and one final row                        </text>
+<rect x="719" y="530" width="1" height="22" fill="#64eed1"/>
+<rect x="735" y="530" width="20" height="22" fill="#87b2bf"/>
+<rect x="719" y="552" width="1" height="22" fill="#64eed1"/>
+<rect x="735" y="552" width="20" height="22" fill="#87b2bf"/>
+<text x="25" y="591" fill="#d5deeb" textLength="690" lengthAdjust="spacingAndGlyphs"> Then simulate a failed write and verify that retrying never         </text>
+<rect x="719" y="574" width="1" height="22" fill="#64eed1"/>
+<rect x="735" y="585" width="300" height="1" fill="#384556"/>
+<text x="25" y="613" fill="#d5deeb" textLength="690" lengthAdjust="spacingAndGlyphs"> duplicates a row.                                                   </text>
+<rect x="719" y="596" width="1" height="22" fill="#64eed1"/>
+<text x="735" y="613" fill="#f2f7ff" font-weight="bold" textLength="290" lengthAdjust="spacingAndGlyphs">How can we reduce memory use </text>
+<text x="1025" y="613" fill="#d5deeb" textLength="10" lengthAdjust="spacingAndGlyphs">…</text>
+<rect x="719" y="618" width="1" height="22" fill="#64eed1"/>
+<text x="735" y="635" fill="#a0afc4" textLength="130" lengthAdjust="spacingAndGlyphs">Editable text</text>
+<rect x="25" y="651" width="690" height="1" fill="#99aabe"/>
+<rect x="719" y="640" width="1" height="22" fill="#64eed1"/>
+<text x="735" y="657" fill="#64eed1" font-weight="bold" textLength="10" lengthAdjust="spacingAndGlyphs">v</text>
+<text x="755" y="657" fill="#f2f7ff" textLength="40" lengthAdjust="spacingAndGlyphs">Read</text>
+<text x="815" y="657" fill="#64eed1" font-weight="bold" textLength="10" lengthAdjust="spacingAndGlyphs">p</text>
+<text x="835" y="657" fill="#f2f7ff" textLength="30" lengthAdjust="spacingAndGlyphs">Pin</text>
+<text x="885" y="657" fill="#64eed1" font-weight="bold" textLength="10" lengthAdjust="spacingAndGlyphs">x</text>
+<text x="905" y="657" fill="#f2f7ff" textLength="40" lengthAdjust="spacingAndGlyphs">Hide</text>
+<text x="25" y="679" fill="#d5deeb" textLength="390" lengthAdjust="spacingAndGlyphs">Add a test for the final partial batch.</text>
+<rect x="719" y="662" width="1" height="22" fill="#64eed1"/>
+<text x="735" y="679" fill="#64eed1" font-weight="bold" textLength="10" lengthAdjust="spacingAndGlyphs">e</text>
+<text x="755" y="679" fill="#f2f7ff" textLength="40" lengthAdjust="spacingAndGlyphs">Edit</text>
+<text x="815" y="679" fill="#64eed1" font-weight="bold" textLength="10" lengthAdjust="spacingAndGlyphs">c</text>
+<text x="835" y="679" fill="#f2f7ff" textLength="70" lengthAdjust="spacingAndGlyphs">Compact</text>
+<rect x="25" y="695" width="690" height="1" fill="#99aabe"/>
+<rect x="719" y="684" width="1" height="22" fill="#64eed1"/>
+<text x="735" y="701" fill="#64eed1" font-weight="bold" textLength="30" lengthAdjust="spacingAndGlyphs">tab</text>
+<text x="775" y="701" fill="#f2f7ff" textLength="70" lengthAdjust="spacingAndGlyphs">Archive</text>
+<text x="865" y="701" fill="#64eed1" font-weight="bold" textLength="10" lengthAdjust="spacingAndGlyphs">?</text>
+<text x="885" y="701" fill="#f2f7ff" textLength="40" lengthAdjust="spacingAndGlyphs">Help</text>
+<text x="25" y="723" fill="#99aabe" textLength="160" lengthAdjust="spacingAndGlyphs">~/csv-import    </text>
+<rect x="719" y="706" width="1" height="22" fill="#64eed1"/>
+<text x="25" y="745" fill="#99aabe" textLength="690" lengthAdjust="spacingAndGlyphs">36.0%/4.1k (auto)                                             fixture</text>
+<rect x="719" y="728" width="1" height="22" fill="#64eed1"/>
+<text x="735" y="745" fill="#a0afc4" textLength="200" lengthAdjust="spacingAndGlyphs">↑↓ Select   Esc Back</text>
+</g></svg>

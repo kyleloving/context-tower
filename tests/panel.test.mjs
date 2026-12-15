@@ -1,7 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { stripVTControlCharacters as strip } from 'node:util';
-import { allocate, createPanel } from '../src/panel.mjs';
+import { allocate, createPanel, meter } from '../src/panel.mjs';
+
+test('the meter keeps a fixed width for streaming, overflow and unknown capacity', () => {
+    const blocks = Array.from({ length: 100 }, () => ({ type: 'query', tokens: 1 }));
+    for (const capacity of [0, 50, 120, 4096]) {
+        assert.equal(strip(meter(blocks, capacity, 30, 20)).length, 30);
+    }
+    assert.equal(strip(meter([], 0, 30)), '┄'.repeat(30));
+});
 
 test('tower gives tiny blocks a row and allocates remaining height by size', () => {
     const blocks = [1, 8, 1].map((tokens) => ({ tokens }));

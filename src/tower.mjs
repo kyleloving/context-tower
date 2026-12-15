@@ -18,13 +18,13 @@ const hash = (x) =>
         .digest('hex');
 const safeEstimate = (x) => Math.max(1, estimate(x));
 export const palette = {
-    system: 244,
-    tools: 103,
+    system: 109,
+    tools: 147,
     skill: 141,
-    query: 75,
-    assistant: 179,
-    call: 109,
-    result: 72,
+    query: 117,
+    assistant: 215,
+    call: 180,
+    result: 115,
     summary: 175,
     other: 246,
 };
@@ -66,7 +66,7 @@ export function tower(raw, state, { system, tools, model = 'unknown', capacity =
     if (typeof system === 'string' && system.length)
         add('system', 'system', 'System / skill catalog', system, { locked: true });
     if (Array.isArray(tools) && tools.length)
-        add('tools', 'tools', 'Tool declarations', tools, { locked: true });
+        add('tools', 'tools', tools.map((tool) => tool.name).join(' · '), tools, { locked: true });
     for (const m of active) {
         const synthetic =
             m.role === 'custom' &&

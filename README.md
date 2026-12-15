@@ -1,6 +1,12 @@
 # Context Tower
 
-Context Tower adds a sidebar to the [Pi coding agent](https://github.com/earendil-works/pi). Inspect the messages going into your next request, hide a noisy tool exchange, or replace earlier turns with a reviewed summary. Your original conversation stays in Pi.
+**See what goes into your next [Pi](https://github.com/earendil-works/pi) request.** Inspect messages, hide a noisy tool exchange, or summarize earlier turns while keeping your original conversation intact.
+
+![Pi and Context Tower in a sample CSV import session. The selected turn has actions for reading, pinning, hiding, editing and compacting.](docs/preview.svg)
+
+**F4** opens the tower. **Enter** reads a block. **Esc** returns to Pi.
+
+[Quick start](#getting-started) · [Keyboard controls](#controls) · [Reading the tower](#reading-the-tower) · [Limitations](#limitations)
 
 **Status:** experimental developer preview. Verified with Pi 1.10.0 in Ubuntu WSL and a local streaming test provider. Hosted providers have not been tested.
 
@@ -56,7 +62,7 @@ The in-Pi dashboard also offers skill visibility (`s`), tool selection (`t`), na
 
 ## Reading the tower
 
-Blocks grow from the bottom (earliest) toward the top (latest). The meter shows estimated capacity used. Each visible block gets one row, with extra rows distributed by token count. Colors distinguish system text, tool declarations, skills, user queries, assistant responses, tool calls/results and summaries. Scroll to reach blocks beyond the visible range.
+The meter shows estimated capacity used. Its colors match the blocks below it. The newest messages are at the top. Each visible block gets one row, with extra rows distributed by token count. Taller blocks show a preview. Scroll to reach earlier turns.
 
 `~` marks blocks outside the estimated matching prefix, or an unknown baseline. Prefix estimates how much of the previous logical input still matches. A diamond marks pinned turns and an asterisk marks edits. The separate last-cache-read counter is provider-reported when available.
 

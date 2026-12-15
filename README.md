@@ -1,0 +1,95 @@
+# Context Tower
+
+Context Tower adds a sidebar to the [Pi coding agent](https://github.com/earendil-works/pi). Inspect the messages going into your next request, hide a noisy tool exchange, or replace earlier turns with a reviewed summary. Your original conversation stays in Pi.
+
+**Status:** experimental developer preview. Verified with Pi 1.10.0 in Ubuntu WSL and a local streaming test provider. Hosted providers have not been tested.
+
+## Getting started
+
+Use Node.js 22.19+ on Linux, macOS or Ubuntu under WSL. From the project directory, you can try the standalone preview without Pi or a provider account.
+
+```sh
+npm run demo
+```
+
+For the full CLI, install Pi if you don't already have it. The launcher uses Pi's bundled UI components, so the checkout needs no local npm dependencies.
+
+```sh
+npm install --global @earendil-works/pi-coding-agent@1.10.0
+npm start
+```
+
+On Windows, run `pi-tower.cmd` in the project folder or use `npm start`. Both use the Ubuntu WSL distribution. Install Node and Pi inside Ubuntu. The launcher also recognizes a private Node installation in `~/.local/share/context-tower/bin` and Pi in `~/.local/share/context-tower/pi/node_modules/.bin`.
+
+Type `/login` in Pi if you need to connect a provider. Click a block or press **F4** to manage context. Press **Esc** to return to Pi. Below 90 columns the tower opens full-width on F4.
+
+To work in a different project, run `npm link` once in this checkout, then run `pi-tower` from the project's directory. Pass Pi arguments directly (for example, `pi-tower --continue`). Set `PI_BIN` to override the Pi executable. The launcher loads the extension automatically. Avoid loading another copy.
+
+For just the dashboard with no persistent sidebar, run
+
+```sh
+pi -e ./extensions/context-manager.ts
+```
+
+Open `/context-manager` or press Ctrl+Alt+M while idle.
+
+## Controls
+
+Use these controls while the tower has focus. The prompt keeps its normal Pi bindings.
+
+| Key | Tower action |
+| --- | --- |
+| Up/Down, k/j or mouse wheel | Select a block |
+| ? | Show all shortcuts |
+| v or Enter | Read text in the terminal (Esc to return) |
+| x twice | Preview and exclude a turn |
+| p | Pin the original turn or unpin it. Pinning suspends any edits to that turn. |
+| e / o | Edit eligible text / press o twice to restore original |
+| c | Compact through selected turn with an edited summary |
+| Tab / r twice | Open archive / restore selected turn |
+| u | Undo context change |
+| Esc / q | Cancel confirmation, close reader or return to Pi |
+
+Edits and summaries open in Pi’s editor. The standalone demo uses an external editor and has its own help screen.
+
+The in-Pi dashboard also offers skill visibility (`s`), tool selection (`t`), named snapshots (`n`), reset (`r`), and undo compaction (`u`). Space toggles exclusion. Sidebar undo is limited to 50 changes in the current session/process and is cleared when skill/tool settings or a named snapshot change. Settings persist in Pi's session file.
+
+## Reading the tower
+
+Blocks grow from the bottom (earliest) toward the top (latest). The meter shows estimated capacity used. Each visible block gets one row, with extra rows distributed by token count. Colors distinguish system text, tool declarations, skills, user queries, assistant responses, tool calls/results and summaries. Scroll to reach blocks beyond the visible range.
+
+`~` marks blocks outside the estimated matching prefix, or an unknown baseline. Prefix estimates how much of the previous logical input still matches. A diamond marks pinned turns and an asterisk marks edits. The separate last-cache-read counter is provider-reported when available.
+
+Token estimates use UTF-8 JSON bytes divided by four; they are not model tokenization. Prefix matching is based on logical block fingerprints, not serialized provider requests. System/tool ordering is a display convention. Cache reuse depends on provider behavior, settings, expiry and other extensions. No cost savings are claimed.
+
+## Implementation
+
+- `src/core.mjs`: non-destructive projection and skill options.
+- `src/tower.mjs`: block identity, rendering data, prefix comparison and validated mutations.
+- `extensions/context-manager.ts`: Pi lifecycle hooks, dashboard and session persistence.
+- `extensions/agent.ts` and `src/panel.mjs` integrate a native Pi TUI component using the same session state and validation as the dashboard.
+- `src/bridge.mjs` supports the optional legacy socket interface.
+- `bin/`: launcher and terminal renderer, including a synthetic demo.
+
+Both the sidebar and dashboard use the same validation path for context changes. Exclusion and pinning operate on whole historical turns to preserve tool-call/result pairs. Only plain-text user messages and tool results can be edited. The latest turn, ambiguous exchanges and pinned turns are protected. Original history is not rewritten.
+
+## Limitations
+
+- Compaction is a reversible request-time projection, not native Pi compaction. Its draft uses excerpts, not an LLM. Applying another compaction replaces the previous boundary. Restoring a turn can duplicate material in a retained summary. Native compaction can remove previously pinned or excluded turns from the projection and may summarize hidden content. The extension cannot recover those entries yet.
+- Skill controls require Pi's structured prompt options. Off removes discovery metadata and the extension's own loaded text, not historical copies or filesystem access. Tool selection changes declarations, not permissions. Other extensions may override settings. Loaded skills are read from registered paths (up to 256 KiB).
+- Snapshots restore context settings only, not files, executed commands or the native session tree. The sidebar samples streaming updates about every 120 ms. Mouse selection requires a terminal that forwards SGR mouse events.
+- No external telemetry is added. Session settings and summaries are stored unencrypted in local, append-only Pi history. The native panel runs in process. The standalone demo uses temporary editor files that may survive a crash. Hiding context is not an access-control or secret-erasure mechanism.
+- The layout adapter reads Pi 1.10’s internal `layoutRoot` to wrap its existing transcript. If that changes, use `/context-manager` while the adapter is updated.
+
+## Verification
+
+Run `npm test` for projection, tool integrity, cache prediction, panel interaction and lifecycle tests. Use Linux, macOS or WSL for the full suite. Native Windows skips the three tests that require Unix socket permissions.
+
+Before relying on the extension, try a disposable Pi session:
+
+1. Launch the CLI, send several harmless prompts, and check that the tower updates.
+2. Exclude an older turn, inspect the next outgoing model request locally, then restore it. Confirm the CLI transcript is unchanged.
+3. Pin, edit, compact and undo; check that the latest turn and active generation are protected.
+4. Resume the session, change models and trigger native compaction. Verify persistence, cache reporting and warnings.
+
+Pi API reference: https://github.com/earendil-works/pi/tree/main/packages/coding-agent/docs

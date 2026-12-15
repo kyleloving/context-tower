@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -eu
+runtime="$HOME/.local/share/context-tower"
+export PATH="$runtime/bin:$runtime/pi/node_modules/.bin:$PATH"
+exec node "$(dirname "$0")/pi-tower.mjs" "$@"

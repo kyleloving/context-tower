@@ -36,21 +36,31 @@ function kind(m, skillCalls) {
     if (/summary/i.test(m.role + ' ' + (m.customType ?? ''))) return 'summary';
     return 'other';
 }
+function blockTitle(message, type) {
+    if (type === 'result' || (type === 'skill' && message.role === 'toolResult'))
+        return (message.toolName ?? 'tool') + ' result';
+    if (type === 'call') {
+        const calls = message.content.filter((part) => part.type === 'toolCall');
+        return 'Call: ' + calls.map((call) => call.name).join(', ');
+    }
+    if (type === 'summary') return 'Context summary';
+    return clean(text(message)).slice(0, 80) || message.role;
+}
 export function tower(raw, state, { system, tools, model = 'unknown', capacity = 0 } = {}) {
-    const gs = groups(raw),
+    const turns = groups(raw),
         originals = new Map(),
         active = compile(raw, state),
         skillCalls = new Set();
-    for (const g of gs)
-        for (const m of g.messages) {
-            originals.set(m, g);
-            if (m.role === 'assistant')
-                for (const b of Array.isArray(m.content) ? m.content : [])
+    for (const turn of turns)
+        for (const message of turn.messages) {
+            originals.set(message, turn);
+            if (message.role === 'assistant')
+                for (const b of Array.isArray(message.content) ? message.content : [])
                     if (b.type === 'toolCall' && /SKILL\.md(?:["'\s]|$)/i.test(JSON.stringify(b.arguments)))
                         skillCalls.add(b.id);
         }
     // Reuse compile's exact output order. Map edited messages by their original position, not edited fingerprint.
-    const kept = raw.filter((m) => !originals.has(m) || !hidden(originals.get(m), state));
+    const kept = raw.filter((message) => !originals.has(message) || !hidden(originals.get(message), state));
     let cursor = 0;
     const occurrences = new Map();
     const blocks = [],
@@ -67,61 +77,55 @@ export function tower(raw, state, { system, tools, model = 'unknown', capacity =
         add('system', 'system', 'System / skill catalog', system, { locked: true });
     if (Array.isArray(tools) && tools.length)
         add('tools', 'tools', tools.map((tool) => tool.name).join(' · '), tools, { locked: true });
-    for (const m of active) {
+    for (const message of active) {
         const synthetic =
-            m.role === 'custom' &&
-            m.customType === 'visual-context-summary' &&
-            m.timestamp === 0 &&
-            !raw.includes(m);
-        const orig = synthetic ? null : kept[cursor++];
+            message.role === 'custom' &&
+            message.customType === 'visual-context-summary' &&
+            message.timestamp === 0 &&
+            !raw.includes(message);
+        const original = synthetic ? null : kept[cursor++];
         // Pi 1.10 records section patches alongside messages. The effective
         // system prompt and active tools above already represent those patches.
         if (
-            m.role === 'system' &&
-            !text(m) &&
+            message.role === 'system' &&
+            !text(message) &&
             typeof system === 'string' &&
             Array.isArray(tools) &&
-            (m.sections || m.toolsAdded || m.toolsRemoved)
+            (message.sections || message.toolsAdded || message.toolsRemoved)
         )
             continue;
-        const g = orig ? originals.get(orig) : null;
-        const type = kind(m, skillCalls);
-        const fingerprint = key(orig ?? m);
+        const turn = original ? originals.get(original) : null;
+        const type = kind(message, skillCalls);
+        const fingerprint = key(original ?? message);
         const occurrence = occurrences.get(fingerprint) ?? 0;
         occurrences.set(fingerprint, occurrence + 1);
         const id = occurrence ? `${fingerprint}:${occurrence}` : fingerprint;
-        const title =
-            type === 'result' || (type === 'skill' && m.role === 'toolResult')
-                ? `${m.toolName ?? 'tool'} result`
-                : type === 'call'
-                  ? `Call: ${(m.content ?? [])
-                        .filter((b) => b.type === 'toolCall')
-                        .map((b) => b.name)
-                        .join(', ')}`
-                  : type === 'summary'
-                    ? 'Context summary'
-                    : clean(text(m)).slice(0, 80) || m.role;
-        add(id, type, title, m, {
-            group: g?.id,
-            locked: !g || g.protected || state.pinned.includes(g.id),
-            edited: orig !== null && orig !== m,
-            pinned: !!g && state.pinned.includes(g.id),
-            editable: !!g && !g.protected && !state.pinned.includes(g.id) && editable(m),
+        const title = blockTitle(message, type);
+        add(id, type, title, message, {
+            group: turn?.id,
+            locked: !turn || turn.protected || state.pinned.includes(turn.id),
+            edited: original !== null && original !== message,
+            pinned: !!turn && state.pinned.includes(turn.id),
+            editable: !!turn && !turn.protected && !state.pinned.includes(turn.id) && editable(message),
         });
     }
-    const archived = gs
-        .filter((g) => hidden(g, state))
-        .map((g) => ({
-            id: g.id,
-            title: clean(text(g.messages[0])).slice(0, 80) || 'Turn',
-            tokens: safeEstimate(g.messages),
-            compacted: !!state.compact?.ids.includes(g.id),
+    const archived = turns
+        .filter((turn) => hidden(turn, state))
+        .map((turn) => ({
+            id: turn.id,
+            title: clean(text(turn.messages[0])).slice(0, 80) || 'Turn',
+            tokens: safeEstimate(turn.messages),
+            compacted: !!state.compact?.ids.includes(turn.id),
         }));
     return {
         model,
         capacity,
         blocks,
         archived,
+        hasImages: active.some(
+            (message) =>
+                Array.isArray(message.content) && message.content.some((part) => part.type === 'image'),
+        ),
         total: blocks.reduce((n, b) => n + b.tokens, 0),
         foundationKnown: typeof system === 'string' && Array.isArray(tools),
     };

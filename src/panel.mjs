@@ -260,8 +260,12 @@ export function createPanel(tui, ui, handle, kit) {
         row();
         row(
             pair(
-                color(fmt(total), white, true) +
-                    color(v.capacity ? ' / ' + fmt(v.capacity) + ' tokens' : ' tokens', muted),
+                color('≈' + fmt(total), white, true) +
+                    color(
+                        (v.capacity ? ' / ' + fmt(v.capacity) : '') +
+                            (v.hasImages ? ' text only' : ' tokens'),
+                        muted,
+                    ),
                 color(
                     v.capacity ? Math.round(100 * ratio) + '%' : 'est.',
                     ratio >= 0.9 ? gold : accent,
@@ -270,7 +274,7 @@ export function createPanel(tui, ui, handle, kit) {
             ),
         );
         row(meter(v.blocks, v.capacity, w, live));
-        row(pair(color('Matching prefix', muted), fmt(v.prefix?.tokens)));
+        row(pair(color('Est. matching prefix', muted), fmt(v.prefix?.tokens)));
         row(
             pair(
                 color('Last cache read', muted),

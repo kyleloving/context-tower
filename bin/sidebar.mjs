@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { request } from '../src/bridge.mjs';
+
 import { tower, prefix, mutate, inspect } from '../src/tower.mjs';
 import { render, fmt } from '../src/terminal.mjs';
 import { empty } from '../src/core.mjs';
@@ -7,65 +7,54 @@ import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-const demo = process.argv[2] === '--demo',
-    socket = process.argv[2];
+const demo = true;
 if (!process.stdin.isTTY || !process.stdout.isTTY) {
     console.error('Tower requires a terminal.');
     process.exit(1);
 }
 const msg = (role, content, timestamp, extra = {}) => ({ role, content, timestamp, ...extra });
-const raw = demo
-    ? [
-          msg('user', 'Implement the context compiler. Keep the original conversation intact.', 1),
-          msg(
-              'assistant',
-              [{ type: 'toolCall', id: 'r', name: 'read', arguments: { path: 'src/core.mjs' } }],
-              2,
-          ),
-          msg(
-              'toolResult',
-              [{ type: 'text', text: readFileSync(new URL('../src/core.mjs', import.meta.url), 'utf8') }],
-              3,
-              { toolCallId: 'r', toolName: 'read' },
-          ),
-          msg('assistant', 'The compiler now preserves tool pairs and protects the latest turn.', 4),
-          msg('user', 'Run the tests and inspect failures.', 5),
-          msg(
-              'assistant',
-              [{ type: 'toolCall', id: 's', name: 'read', arguments: { path: 'testing/SKILL.md' } }],
-              6,
-          ),
-          msg(
-              'toolResult',
-              [
-                  {
-                      type: 'text',
-                      text: 'Testing guide\n\n1. Run the suite locally.\n2. Verify that hiding a turn preserves tool pairs.\n3. Check that undo restores the original projection.',
-                  },
-              ],
-              7,
-              { toolCallId: 's', toolName: 'read' },
-          ),
-          msg(
-              'assistant',
-              [{ type: 'toolCall', id: 'b', name: 'bash', arguments: { command: 'npm test' } }],
-              8,
-          ),
-          msg(
-              'toolResult',
-              [
-                  {
-                      type: 'text',
-                      text: 'PASS  Identity projection\nPASS  Tool pairs\nPASS  Latest turn protected\nPASS  Restore hidden turns\nPASS  Undo compaction\nPASS  Prefix comparison\n\n6 passed, 0 failed',
-                  },
-              ],
-              9,
-              { toolCallId: 'b', toolName: 'bash' },
-          ),
-          msg('assistant', 'All six checks passed. The original messages are unchanged.', 10),
-          msg('user', 'Review the implementation.', 11),
-      ]
-    : [];
+const raw = [
+    msg('user', 'Implement the context compiler. Keep the original conversation intact.', 1),
+    msg('assistant', [{ type: 'toolCall', id: 'r', name: 'read', arguments: { path: 'src/core.mjs' } }], 2),
+    msg(
+        'toolResult',
+        [{ type: 'text', text: readFileSync(new URL('../src/core.mjs', import.meta.url), 'utf8') }],
+        3,
+        { toolCallId: 'r', toolName: 'read' },
+    ),
+    msg('assistant', 'The compiler now preserves tool pairs and protects the latest turn.', 4),
+    msg('user', 'Run the tests and inspect failures.', 5),
+    msg(
+        'assistant',
+        [{ type: 'toolCall', id: 's', name: 'read', arguments: { path: 'testing/SKILL.md' } }],
+        6,
+    ),
+    msg(
+        'toolResult',
+        [
+            {
+                type: 'text',
+                text: 'Testing guide\n\n1. Run the suite locally.\n2. Verify that hiding a turn preserves tool pairs.\n3. Check that undo restores the original projection.',
+            },
+        ],
+        7,
+        { toolCallId: 's', toolName: 'read' },
+    ),
+    msg('assistant', [{ type: 'toolCall', id: 'b', name: 'bash', arguments: { command: 'npm test' } }], 8),
+    msg(
+        'toolResult',
+        [
+            {
+                type: 'text',
+                text: 'PASS  Identity projection\nPASS  Tool pairs\nPASS  Latest turn protected\nPASS  Restore hidden turns\nPASS  Undo compaction\nPASS  Prefix comparison\n\n6 passed, 0 failed',
+            },
+        ],
+        9,
+        { toolCallId: 'b', toolName: 'bash' },
+    ),
+    msg('assistant', 'All six checks passed. The original messages are unchanged.', 10),
+    msg('user', 'Review the implementation.', 11),
+];
 const meta = {
     system: 'You are a coding agent. Preserve the original session history.',
     tools: [
@@ -80,7 +69,6 @@ let state = empty(),
     rev = 0,
     demoUndo = [];
 async function rpc(req) {
-    if (!demo) return request(socket, req);
     if (req.action === 'inspect') {
         if (
             tower(raw, state, meta).blocks.some((b) => b.id === req.id && b.type === 'summary' && !b.group) &&
@@ -135,8 +123,6 @@ let v = null,
     notice = 'Connecting to Pi...',
     running = false,
     quit = false,
-    seen = false,
-    lostSince = 0,
     confirm = null;
 function list() {
     return archive ? (v?.archived ?? []) : [...(v?.blocks ?? [])].reverse();
@@ -179,33 +165,6 @@ function draw() {
     hits = result.hits;
     if (lastFrame !== result.frame) process.stdout.write(result.frame);
     lastFrame = result.frame;
-}
-async function refresh() {
-    if (running || quit || reader || (demo && seen)) return;
-    running = true;
-    try {
-        const newV = await rpc({ action: 'view' });
-        if (v && newV.sessionId !== v.sessionId) {
-            sel = null;
-            confirm = null;
-        }
-        if (v && v.revision !== newV.revision && confirm) confirm = null;
-        v = newV;
-        if (!seen || lostSince) {
-            notice = demo ? 'Try j then x twice' : '';
-        }
-        seen = true;
-        lostSince = 0;
-        draw();
-    } catch (e) {
-        notice = seen ? 'Disconnected / reconnecting' : 'Waiting for Pi...';
-        if (!lostSince) lostSince = Date.now();
-        v = null;
-        draw();
-        if (Date.now() - lostSince > (seen ? 12000 : 30000)) exit();
-    } finally {
-        running = false;
-    }
 }
 function editor(content) {
     const dir = mkdtempSync(join(tmpdir(), 'tower-edit-'));
@@ -296,7 +255,7 @@ async function action(a) {
 function exit() {
     if (quit) return;
     quit = true;
-    clearInterval(interval);
+
     process.stdin.setRawMode(false);
     process.stdin.pause();
     process.stdout.write(mouse(false) + reset + esc + '?25h' + esc + '?1049l');
@@ -330,9 +289,7 @@ const help = [
     '*   Edited',
     '~   Outside matching prefix or unknown baseline',
     'Counts are token estimates. The latest turn is protected.',
-    demo
-        ? 'Enter simulates a request using the current context. All data is synthetic.'
-        : 'Ctrl-b then Left returns to Pi.',
+    'Enter simulates a request using the current context. All data is synthetic.',
 ].join('\n');
 function input(s) {
     if (s === '\x03') return exit();
@@ -453,6 +410,6 @@ process.stdout.on('resize', () => {
 });
 process.on('SIGTERM', exit);
 process.on('SIGHUP', exit);
-const interval = setInterval(refresh, 500);
+v = await rpc({ action: 'view' });
+notice = 'Try j then x twice';
 draw();
-refresh();

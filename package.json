@@ -1,15 +1,14 @@
 {
-  "name": "pi-visual-context-manager",
-  "version": "0.2.0",
-  "private": true,
+  "name": "pi-context-tower",
+  "version": "0.3.0",
   "type": "module",
-  "description": "Reversible context controls for Pi",
+  "description": "Context Tower — inspect and manage Pi's active context in a native sidebar",
   "keywords": [
     "pi-package"
   ],
   "pi": {
     "extensions": [
-      "./extensions/context-manager.ts"
+      "./extensions/agent.ts"
     ]
   },
   "scripts": {
@@ -22,5 +21,17 @@
   },
   "bin": {
     "pi-tower": "./bin/pi-tower.mjs"
-  }
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kyleloving/context-tower.git"
+  },
+  "files": [
+    "bin",
+    "src",
+    "extensions",
+    "pi-tower.cmd",
+    "docs/preview.png"
+  ]
 }

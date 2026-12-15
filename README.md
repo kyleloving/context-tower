@@ -27,7 +27,22 @@ npm install --global @earendil-works/pi-coding-agent@1.10.0
 npm start
 ```
 
+### Install as a Pi package
+
+To load the sidebar automatically in Pi, run this from a local checkout and restart Pi in fullscreen mode.
+
+```sh
+pi install .
+pi
+```
+
+Choose either the installed package or the launcher. Using both can load the extension twice. No npm registry release is required.
+
+### Windows
+
 On Windows, run `pi-tower.cmd` in the project folder or use `npm start`. Both use the Ubuntu WSL distribution. Install Node and Pi inside Ubuntu. The launcher also recognizes a private Node installation in `~/.local/share/context-tower/bin` and Pi in `~/.local/share/context-tower/pi/node_modules/.bin`.
+
+### Using Pi
 
 Type `/login` in Pi if you need to connect a provider. Click a block or press **F4** to manage context. Press **Esc** to return to Pi. Below 90 columns the tower opens full-width on F4.
 
@@ -39,7 +54,7 @@ For just the dashboard with no persistent sidebar, run
 pi -e ./extensions/context-manager.ts
 ```
 
-Open `/context-manager` or press Ctrl+Alt+M while idle.
+Open `/context-tower` (formerly `/context-manager`, still supported) or press Ctrl+Alt+M while idle.
 
 ## Controls
 
@@ -68,7 +83,7 @@ The meter shows estimated capacity used. Its colors match the blocks below it. T
 
 `~` marks blocks outside the estimated matching prefix, or an unknown baseline. Prefix estimates how much of the previous logical input still matches. A diamond marks pinned turns and an asterisk marks edits. The separate last-cache-read counter is provider-reported when available.
 
-Token estimates use UTF-8 JSON bytes divided by four; they are not model tokenization. Prefix matching is based on logical block fingerprints, not serialized provider requests. System/tool ordering is a display convention. Cache reuse depends on provider behavior, settings, expiry and other extensions. No cost savings are claimed.
+The ≈ total uses UTF-8 bytes divided by four for plain text, a small per-message allowance, and serialized size for structured data. Image payloads are excluded and the panel labels those totals “text only”. Prefix matching is based on logical block fingerprints, not serialized provider requests. System/tool ordering is a display convention. Cache reuse depends on provider behavior, settings, expiry and other extensions. No cost savings are claimed.
 
 ## Implementation
 
@@ -76,10 +91,16 @@ Token estimates use UTF-8 JSON bytes divided by four; they are not model tokeniz
 - `src/tower.mjs`: block identity, rendering data, prefix comparison and validated mutations.
 - `extensions/context-manager.ts`: Pi lifecycle hooks, dashboard and session persistence.
 - `extensions/agent.ts` and `src/panel.mjs` integrate a native Pi TUI component using the same session state and validation as the dashboard.
-- `src/bridge.mjs` supports the optional legacy socket interface.
+- `src/session.mjs` records settings changes and rebuilds the active branch.
 - `bin/`: launcher and terminal renderer, including a synthetic demo.
 
 Both the sidebar and dashboard use the same validation path for context changes. Exclusion and pinning operate on whole historical turns to preserve tool-call/result pairs. Only plain-text user messages and tool results can be edited. The latest turn, ambiguous exchanges and pinned turns are protected. Original history is not rewritten.
+
+## Upgrading from 0.2
+
+Version 0.3 reads existing session settings and snapshots. New entries store changes under `context-tower/v2`. Named snapshots mark positions in the branch history. Earlier versions cannot read new changes. Existing history stays on disk and is never rewritten. Native Pi compaction clears in-memory undo and drops unavailable targets from active settings. A warning identifies missing pins.
+
+The native panel replaces the legacy socket connection. The standalone demo still works without Pi.
 
 ## Limitations
 
@@ -91,7 +112,7 @@ Both the sidebar and dashboard use the same validation path for context changes.
 
 ## Verification
 
-Run `npm test` for projection, tool integrity, cache prediction, panel interaction and lifecycle tests. Use Linux, macOS or WSL for the full suite. Native Windows skips the three tests that require Unix socket permissions.
+Run `npm test` for projection, tool integrity, cache prediction, panel interaction and lifecycle tests. The unit tests also run on Windows.
 
 Before relying on the extension, try a disposable Pi session:
 
@@ -101,3 +122,7 @@ Before relying on the extension, try a disposable Pi session:
 4. Resume the session, change models and trigger native compaction. Verify persistence, cache reporting and warnings.
 
 Pi API reference: https://github.com/earendil-works/pi/tree/main/packages/coding-agent/docs
+
+## Contributing and license
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for local checks and compatibility notes. Released under the [MIT License](LICENSE).

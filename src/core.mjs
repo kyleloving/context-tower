@@ -18,8 +18,17 @@ export const text = (m) =>
                 .map((b) => b.text)
                 .join('\n')
           : m?.summary || '';
-export const estimate = (x) =>
-    Math.ceil(Buffer.byteLength(typeof x === 'string' ? x : (JSON.stringify(x) ?? ''), 'utf8') / 4);
+// Price plain text, not local bookkeeping, escaped JSON or encoded image bytes.
+// Image tokenization depends on the model and dimensions, so it stays unknown.
+export function estimate(value) {
+    if (Array.isArray(value)) return value.reduce((n, part) => n + estimate(part), 0);
+    if (value?.type === 'image') return 0;
+    if (value?.type === 'text') return estimate(value.text);
+    if (value?.role && value.content !== undefined)
+        return 4 + estimate(value.content) + estimate(value.sections) + estimate(value.toolsAdded);
+    const payload = typeof value === 'string' ? value : (JSON.stringify(value) ?? '');
+    return Math.ceil(Buffer.byteLength(payload, 'utf8') / 4);
+}
 export const key = (m) =>
     createHash('sha256')
         .update(JSON.stringify([m.role, m.timestamp, m.content, m.toolCallId, m.customType, m.summary]))
@@ -31,14 +40,14 @@ export const clean = (s) =>
         .trim();
 export function groups(messages) {
     const out = [];
-    let g;
-    for (const m of messages) {
-        if (m.role === 'system') continue;
-        if (m.role === 'user' || !g) {
-            g = { id: key(m), messages: [], protected: m.role !== 'user' };
-            out.push(g);
+    let turn;
+    for (const message of messages) {
+        if (message.role === 'system') continue;
+        if (message.role === 'user' || !turn) {
+            turn = { id: key(message), messages: [], protected: message.role !== 'user' };
+            out.push(turn);
         }
-        g.messages.push(m);
+        turn.messages.push(message);
     }
     // Both message IDs and call IDs must identify one owner. If the history
     // is ambiguous, keep all affected turns intact.
@@ -52,65 +61,75 @@ export function groups(messages) {
         }
         map.set(id, turn);
     }
-    for (const a of out) {
-        for (const m of a.messages) {
-            record(owners, key(m), a);
-            if (m.role === 'assistant' && Array.isArray(m.content))
-                for (const b of m.content) if (b.type === 'toolCall' && b.id) record(calls, b.id, a);
+    for (const group of out) {
+        for (const message of group.messages) {
+            record(owners, key(message), group);
+            if (message.role === 'assistant' && Array.isArray(message.content))
+                for (const part of message.content)
+                    if (part.type === 'toolCall' && part.id) record(calls, part.id, group);
         }
     }
-    for (const a of out)
-        for (const m of a.messages)
-            if (m.role === 'toolResult') {
-                const owner = calls.get(m.toolCallId);
-                if (owner && owner !== a) {
+    for (const group of out)
+        for (const message of group.messages)
+            if (message.role === 'toolResult') {
+                const owner = calls.get(message.toolCallId);
+                if (owner && owner !== group) {
                     owner.protected = true;
-                    a.protected = true;
-                } else if (!owner) a.protected = true;
+                    group.protected = true;
+                } else if (!owner) group.protected = true;
             }
     if (out.length) out[out.length - 1].protected = true;
     return out;
 }
-export const hidden = (g, s) =>
-    !g.protected && !s.pinned.includes(g.id) && (s.hidden.includes(g.id) || s.compact?.ids.includes(g.id));
-export const editable = (m) =>
-    ['user', 'toolResult'].includes(m.role) &&
-    (typeof m.content === 'string' ||
-        (Array.isArray(m.content) && m.content.every((b) => b.type === 'text')));
-function editMessage(m, s) {
-    const value = s.edits[key(m)];
-    if (typeof value !== 'string' || !editable(m)) return m;
-    return { ...m, content: typeof m.content === 'string' ? value : [{ type: 'text', text: value }] };
+export const hidden = (turn, state) =>
+    !turn.protected &&
+    !state.pinned.includes(turn.id) &&
+    (state.hidden.includes(turn.id) || state.compact?.ids.includes(turn.id));
+export const editable = (message) =>
+    ['user', 'toolResult'].includes(message.role) &&
+    (typeof message.content === 'string' ||
+        (Array.isArray(message.content) && message.content.every((part) => part.type === 'text')));
+function editMessage(message, state) {
+    const value = state.edits[key(message)];
+    if (typeof value !== 'string' || !editable(message)) return message;
+    return {
+        ...message,
+        content: typeof message.content === 'string' ? value : [{ type: 'text', text: value }],
+    };
 }
-export function compile(messages, s) {
-    const gs = groups(messages),
+export function compile(messages, state) {
+    const turns = groups(messages),
         drop = new Set(),
         changed = new Map();
-    for (const g of gs) {
-        if (hidden(g, s)) g.messages.forEach((m) => drop.add(m));
-        else if (!g.protected && !s.pinned.includes(g.id))
-            g.messages.forEach((m) => changed.set(m, editMessage(m, s)));
+    for (const turn of turns) {
+        if (hidden(turn, state)) turn.messages.forEach((message) => drop.add(message));
+        else if (!turn.protected && !state.pinned.includes(turn.id))
+            turn.messages.forEach((message) => changed.set(message, editMessage(message, state)));
     }
     // Preserve all systems and unrecognized prefix; inject only when covered turns are actually removed.
-    const covered = gs.some((g) => hidden(g, s) && s.compact?.ids.includes(g.id));
-    let out = messages.filter((m) => !drop.has(m)).map((m) => changed.get(m) || m);
-    if (covered && s.compact?.summary) {
-        const i = out.findIndex((m) => m.role === 'user');
+    const covered = turns.some((turn) => hidden(turn, state) && state.compact?.ids.includes(turn.id));
+    const out = messages
+        .filter((message) => !drop.has(message))
+        .map((message) => changed.get(message) || message);
+    if (covered && state.compact?.summary) {
+        const i = out.findIndex((message) => message.role === 'user');
         if (i >= 0)
             out.splice(i, 0, {
                 role: 'custom',
                 customType: 'visual-context-summary',
-                content: '[User-reviewed context summary of earlier turns]\n' + s.compact.summary,
+                content: '[User-reviewed context summary of earlier turns]\n' + state.compact.summary,
                 display: false,
                 timestamp: 0,
             });
     }
     return out;
 }
-export function eligible(gs, s, index) {
-    return gs
+export function eligible(turns, state, index) {
+    return turns
         .slice(0, index + 1)
-        .filter((g) => !g.protected && !s.pinned.includes(g.id) && !s.hidden.includes(g.id));
+        .filter(
+            (turn) => !turn.protected && !state.pinned.includes(turn.id) && !state.hidden.includes(turn.id),
+        );
 }
 export function skillOptions(options, state, read) {
     if (!Array.isArray(options?.skills)) return false;

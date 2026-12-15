@@ -2,10 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { empty, key, compile, copy } from '../src/core.mjs';
 import { tower, prefix, mutate, inspect, raster } from '../src/tower.mjs';
-import { serve, request } from '../src/bridge.mjs';
-import { mkdtempSync, rmSync, chmodSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 const u = (s, t) => ({ role: 'user', content: s, timestamp: t });
 const a = {
     role: 'assistant',
@@ -125,30 +121,15 @@ test('duplicate replies stay navigable without targeting the wrong turn', () => 
     }
 });
 
-const unixOnly = { skip: process.platform === 'win32' && 'Requires Unix socket ownership and permissions' };
-test('private socket request round trip and error propagation', unixOnly, async () => {
-    const d = mkdtempSync(join(tmpdir(), 'tower-test-')),
-        p = join(d, 's');
-    let stop;
-    try {
-        stop = serve(p, (r) => {
-            if (r.action === 'bad') throw Error('rejected');
-            return { echo: r.action };
-        });
-        await new Promise((r) => setTimeout(r, 20));
-        assert.deepEqual(await request(p, { action: 'view' }), { echo: 'view' });
-        await assert.rejects(request(p, { action: 'bad' }), /rejected/);
-    } finally {
-        stop?.();
-        rmSync(d, { recursive: true, force: true });
-    }
-});
-test('bridge refuses public directory', unixOnly, () => {
-    const d = mkdtempSync(join(tmpdir(), 'tower-test-'));
-    try {
-        chmodSync(d, 0o755);
-        assert.throws(() => serve(join(d, 's'), () => {}), /private/);
-    } finally {
-        rmSync(d, { recursive: true, force: true });
-    }
+test('image bytes do not inflate text estimates or disappear from fingerprints', () => {
+    const image = (data) => ({
+        role: 'user',
+        timestamp: 1,
+        content: [{ type: 'image', mimeType: 'image/png', data }],
+    });
+    const small = tower([image('abcd')], empty(), meta);
+    const large = tower([image('abcd'.repeat(50000))], empty(), meta);
+    assert.equal(large.hasImages, true);
+    assert.equal(large.total, small.total);
+    assert.notEqual(large.blocks.at(-1).fingerprint, small.blocks.at(-1).fingerprint);
 });

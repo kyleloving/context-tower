@@ -2,7 +2,9 @@
 
 **See what goes into your next [Pi](https://github.com/earendil-works/pi) request.** Inspect messages, hide a noisy tool exchange, or summarize earlier turns while keeping your original conversation intact.
 
-![Pi and Context Tower in a sample CSV import session. The selected turn has actions for reading, pinning, hiding, editing and compacting.](docs/preview.svg)
+![Pi and Context Tower in a sample CSV import session. The selected turn has actions for reading, pinning, hiding, editing and compacting.](docs/preview.png)
+
+*Pi running in xterm.js with a local test provider. The sidebar estimates token usage from message size, so its percentage can differ from Pi’s footer.*
 
 **F4** opens the tower. **Enter** reads a block. **Esc** returns to Pi.
 

@@ -6,7 +6,7 @@ Use Node 22.19 or newer. Run `npm test` from the checkout. The tests use Node's 
 
 Use Pi 1.10.0 in a disposable project. Run `npm start` from this checkout or install the checkout with `pi install .` and launch `pi` separately. Avoid loading the extension twice. Use a local test provider or only prompts you are comfortable sharing with your provider.
 
-- Select an older turn with F4 and the arrow keys. Verify hide, restore, pin, edit, and undo.
+- Select an older turn with F4 and the arrow keys. Verify forget, restore, protect, edit, and undo.
 - Check the next request and the original transcript separately. A tool call and its results must stay together.
 - Check the latest turn and busy locks, then resume the session and switch branches.
 - Resize below 90 columns and confirm Esc restores prompt focus.

@@ -1,3 +1,4 @@
+import { actions, shortcut, help } from '../src/controls.mjs';
 import { readFileSync, statSync } from 'node:fs';
 import {
     empty,
@@ -77,7 +78,7 @@ export function installManager(pi: ExtensionAPI, attach?: Attach) {
         snapshots = restored.snapshots;
         state = reconcile(persisted, source(ctx));
         if (state.pinned.length !== persisted.pinned.length)
-            warning = 'Pinned turns missing from this branch.';
+            warning = 'Protected turns missing from this branch.';
         catalog = registeredSkills(ctx);
     }
     function sync(ctx: ExtensionContext) {
@@ -99,7 +100,7 @@ export function installManager(pi: ExtensionAPI, attach?: Attach) {
         if (!attach)
             ctx.ui.setStatus?.(
                 'context-tower',
-                `Context Tower ${state.hidden.length} hidden · ${state.pinned.length} pinned${state.compact ? ' · compacted' : ''}`,
+                `Context Tower ${state.hidden.length} forgotten · ${state.pinned.length} protected${state.compact ? ' · summarized' : ''}`,
             );
     }
     function source(ctx: ExtensionContext) {
@@ -275,7 +276,7 @@ export function installManager(pi: ExtensionAPI, attach?: Attach) {
         undo.length = 0;
         const missing = previousPins - state.pinned.length;
         warning = missing
-            ? 'Pi compaction removed ' + missing + ' pinned turn(s).'
+            ? 'Pi compaction removed ' + missing + ' protected turn(s).'
             : 'Pi compacted the session. Undo history cleared.';
         ctx.ui.notify(warning, 'warning');
         update(ctx, 'session_compact');
@@ -357,9 +358,14 @@ export function installManager(pi: ExtensionAPI, attach?: Attach) {
             undo.length = 0;
         }
     }
-    async function edit(ctx: ExtensionContext, turn: ReturnType<typeof groups>[number], revision: string) {
+    async function edit(
+        ctx: ExtensionContext,
+        turn: ReturnType<typeof groups>[number],
+        revision: string,
+        original = false,
+    ) {
         if (turn.protected || state.pinned.includes(turn.id)) {
-            ctx.ui.notify('Unpin or select an earlier turn.', 'warning');
+            ctx.ui.notify('Unprotect or select an earlier turn.', 'warning');
             return;
         }
         const ms = turn.messages.filter(editable);
@@ -374,7 +380,7 @@ export function installManager(pi: ExtensionAPI, attach?: Attach) {
         if (!pick) return;
         const message = ms[opts.indexOf(pick)],
             id = key(message);
-        const choice = await ctx.ui.select('Edit entry', ['Replace text', 'Restore original']);
+        const choice = original ? 'Restore original' : 'Replace text';
         if (choice === 'Restore original') apply(ctx, { action: 'original', id, revision });
         else if (choice === 'Replace text') {
             const value = await ctx.ui.editor('Replace model-visible text', state.edits[id] ?? text(message));
@@ -402,15 +408,12 @@ export function installManager(pi: ExtensionAPI, attach?: Attach) {
                     .join('\n'),
             )
             .join('\n\n');
-        const summary = await ctx.ui.editor(
-            'Review summary; selected turns will be hidden, not deleted',
-            draft,
-        );
+        const summary = await ctx.ui.editor('Review summary through selected turn', draft);
         if (summary === undefined || !summary.trim()) return;
         if (
             !(await ctx.ui.confirm(
-                'Apply reversible compaction?',
-                `${targets.length} turns; previous projection compaction is replaced.`,
+                'Summarize through this turn?',
+                `${targets.length} turns. Replaces the previous summary.`,
             ))
         )
             return;
@@ -422,45 +425,60 @@ export function installManager(pi: ExtensionAPI, attach?: Attach) {
             ctx.ui.notify('Open the context manager while Pi is idle in interactive mode.', 'warning');
             return;
         }
-        let index = 0;
+        let index = 0,
+            forgotten = false;
         while (true) {
             const revision = view(ctx).revision;
             const raw = source(ctx).filter((message) => message.role !== 'system');
-            const turns = groups(raw);
+            const allTurns = groups(raw);
+            const turns = allTurns.filter((turn) => Boolean(hidden(turn, state)) === forgotten);
             index = Math.max(0, Math.min(index, turns.length - 1));
-            const result = await chooseTurn(ctx, raw, turns, index, state, warning);
+            const result = await chooseTurn(ctx, raw, turns, index, state, warning, forgotten);
             if (!result || result.action === 'q') return;
             index = result.index;
             const turn = turns[result.index];
             try {
                 switch (result.action) {
-                    case ' ':
-                        if (turn)
-                            apply(ctx, {
-                                action: hidden(turn, state) ? 'restore' : 'hide',
-                                id: turn.id,
-                                revision,
-                            });
+                    case 'tab':
+                        forgotten = !forgotten;
+                        index = 0;
+                        break;
+                    case '?':
+                        await ctx.ui.editor(
+                            'Context Tower help',
+                            help +
+                                '\n\ng Skills   t Tools   n Snapshots   b Remove summary   z Reset settings',
+                        );
+                        break;
+                    case 'f':
+                    case 'r':
+                        if (turn && forgotten === (result.action === 'r'))
+                            apply(ctx, { action: actions[result.action], id: turn.id, revision });
                         break;
                     case 'p':
-                        if (turn) apply(ctx, { action: 'pin', id: turn.id, revision });
+                        if (turn && !forgotten) apply(ctx, { action: 'pin', id: turn.id, revision });
                         break;
                     case 'e':
-                        if (turn) await edit(ctx, turn, revision);
+                    case 'o':
+                        if (turn && !forgotten) await edit(ctx, turn, revision, result.action === 'o');
                         break;
                     case 'v':
                         if (turn)
                             await ctx.ui.editor(
-                                'View only — changes here are discarded',
+                                'Inspect turn — changes are discarded',
                                 turn.messages
-                                    .map((message) => `${message.role}:\n${text(message)}`)
+                                    .map(
+                                        (message) =>
+                                            `${message.role}:\n${forgotten || turn.protected || state.pinned.includes(turn.id) ? text(message) : (state.edits[key(message)] ?? text(message))}`,
+                                    )
                                     .join('\n\n'),
                             );
                         break;
-                    case 'c':
-                        if (turn) await compact(ctx, turns, result.index, revision);
-                        break;
                     case 's':
+                        if (turn && !forgotten)
+                            await compact(ctx, allTurns, allTurns.indexOf(turn), revision);
+                        break;
+                    case 'g':
                         await skillMenu(ctx);
                         break;
                     case 't':
@@ -470,12 +488,13 @@ export function installManager(pi: ExtensionAPI, attach?: Attach) {
                         await snapshotMenu(ctx);
                         break;
                     case 'u':
+                        apply(ctx, { action: 'undo', revision });
+                        break;
+                    case 'b':
                         apply(ctx, { action: 'undoCompact', revision });
                         break;
-                    case 'r':
-                        if (
-                            await ctx.ui.confirm('Reset projection?', 'Original session remains unchanged.')
-                        ) {
+                    case 'z':
+                        if (await ctx.ui.confirm('Reset settings?', 'Original session remains unchanged.')) {
                             apply(ctx, { action: 'reset', revision });
                         }
                         break;
@@ -487,7 +506,7 @@ export function installManager(pi: ExtensionAPI, attach?: Attach) {
     }
     for (const command of ['context-tower', 'context-manager'])
         pi.registerCommand(command, {
-            description: 'Context Tower dashboard, compaction, skills and snapshots',
+            description: 'Context Tower dashboard, summaries, skills and snapshots',
             handler: async (_: string, ctx: ExtensionCommandContext) => {
                 await ctx.waitForIdle();
                 await dashboard(ctx);
@@ -503,7 +522,9 @@ function chooseTurn(
     index: number,
     state: Projection,
     warning: string,
+    forgotten: boolean,
 ) {
+    let confirm = '';
     return ctx.ui.custom<{ action: string; index: number }>((tui, theme, _keys, done) => ({
         invalidate() {},
         render(width: number) {
@@ -516,11 +537,25 @@ function chooseTurn(
             const projected = estimate(compile(raw, state)),
                 original = estimate(raw);
             const rows = [
-                `CONTEXT TOWER  |  ${turns.length} turns`,
+                `CONTEXT TOWER  |  ${forgotten ? 'Forgotten' : 'Active'}  |  ${turns.length} turns`,
                 `Conversation estimate: ${projected} / ${original} original tokens`,
                 `Pi reported usage: ${usage ?? 'unknown'} / ${cap || 'unknown'} (includes prompt/tools)`,
-                'Up/down move | Space hide | p pin | e edit | v view | c compact',
-                's skills | t tools | n snapshots | u undo compaction | r reset | q exit',
+                forgotten
+                    ? 'Enter Inspect | r Restore | Tab Active'
+                    : 'Enter Inspect | f Forget | p Protect | e Edit | o Original | s Summarize | Tab Forgotten',
+                'u Undo | g Skills | t Tools | n Snapshots | b Remove summary | z Reset settings | ? Help | Esc Back',
+                ...(confirm
+                    ? [
+                          confirm +
+                              ' again to ' +
+                              (confirm === 'f'
+                                  ? 'forget this entire turn'
+                                  : confirm === 'r'
+                                    ? 'restore this turn'
+                                    : 'restore original text') +
+                              ' · Esc Cancel',
+                      ]
+                    : []),
             ];
             if (warning) rows.push(warning);
             const max = Math.max(1, Math.min(12, (process.stdout.rows || 24) - 11));
@@ -530,18 +565,29 @@ function chooseTurn(
                 const flag = turn.protected
                     ? 'LOCK'
                     : state.pinned.includes(turn.id)
-                      ? 'PIN '
+                      ? 'PROT'
                       : hidden(turn, state)
-                        ? 'OFF '
+                        ? 'OUT '
                         : ' ON ';
                 rows.push(
                     `${j === index ? '>' : ' '} ${flag} ${String(j + 1).padStart(3)} ${estimate(turn.messages).toString().padStart(6)}t ${text(turn.messages[0]) || turn.messages[0].role}`,
                 );
             }
-            if (!turns.length) rows.push('No conversation turns yet. Skills and tools are available.');
+            if (!turns.length)
+                rows.push(
+                    forgotten
+                        ? 'No forgotten turns'
+                        : 'No conversation turns yet. Skills and tools are available.',
+                );
             return rows.map((s, j) => (j === 0 ? theme.fg('accent', line(s)) : line(s)));
         },
         handleInput(data: string) {
+            const key = shortcut(data);
+            if (confirm && key !== confirm) {
+                confirm = '';
+                tui.requestRender();
+                if (data === '\x1b' || data === 'q') return;
+            }
             if (data === '\x1b[A' || data === 'k') {
                 index = Math.max(0, index - 1);
                 tui.requestRender();
@@ -556,7 +602,15 @@ function chooseTurn(
                 done({ action: 'q', index });
                 return;
             }
-            if (' pevcstnur'.includes(data) && data.length === 1) done({ action: data, index });
+            if (data === '\t') return done({ action: 'tab', index });
+            if (key.length !== 1 || !'froepvsgtnubz?'.includes(key)) return;
+            if (forgotten ? 'fopes'.includes(key) : key === 'r') return;
+            if ('fro'.includes(key) && confirm !== key) {
+                confirm = key;
+                tui.requestRender();
+                return;
+            }
+            done({ action: key, index });
         },
     }));
 }

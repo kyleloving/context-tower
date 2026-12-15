@@ -1,12 +1,12 @@
 # Context Tower
 
-**See what goes into your next [Pi](https://github.com/earendil-works/pi) request.** Inspect messages, hide a noisy tool exchange, or summarize earlier turns while keeping your original conversation intact.
+**See what goes into your next [Pi](https://github.com/earendil-works/pi) request.** Inspect messages, forget a noisy tool exchange, or summarize earlier turns while keeping your original conversation intact.
 
-![Pi and Context Tower in a sample CSV import session. The selected turn has actions for reading, pinning, hiding, editing and compacting.](docs/preview.png)
+![Pi and Context Tower in a sample CSV import session. The selected turn has actions for inspection, protection, forgetting, editing and summarization.](docs/preview.png)
 
 *Pi running in xterm.js with a local test provider. The sidebar estimates token usage from message size, so its percentage can differ from Pi’s footer.*
 
-**F4** opens the tower. **Enter** reads a block. **Esc** returns to Pi.
+**F4** opens the tower. **Enter** inspects a block. **Esc** returns to Pi.
 
 [Quick start](#getting-started) · [Keyboard controls](#controls) · [Reading the tower](#reading-the-tower) · [Limitations](#limitations)
 
@@ -58,30 +58,32 @@ Open `/context-tower` (formerly `/context-manager`, still supported) or press Ct
 
 ## Controls
 
-Use these controls while the tower has focus. The prompt keeps its normal Pi bindings.
+Use these controls in the sidebar, dashboard and demo. The Pi prompt keeps its own bindings.
 
-| Key | Tower action |
+| Key | Action |
 | --- | --- |
-| Up/Down, k/j or mouse wheel | Select a block |
-| ? | Show all shortcuts |
-| v or Enter | Read text in the terminal (Esc to return) |
-| x twice | Preview and exclude a turn |
-| p | Pin the original turn or unpin it. Pinning suspends any edits to that turn. |
-| e / o | Edit eligible text / press o twice to restore original |
-| c | Compact through selected turn with an edited summary |
-| Tab / r twice | Open archive / restore selected turn |
-| u | Undo context change |
-| Esc / q | Cancel confirmation, close reader or return to Pi |
+| Up/Down or k/j | Select a block in the tower or a turn in the dashboard |
+| Enter or v | Inspect |
+| f twice | Forget the whole turn, including tool calls and results |
+| Tab | Switch between Active and Forgotten |
+| r twice | Restore the selected forgotten turn |
+| p | Protect or unprotect a turn. Protection uses the original messages and suspends edits. |
+| e | Edit plain user or tool result text |
+| o twice | Restore original text |
+| s | Summarize eligible turns through the selection |
+| u | Undo the last context change |
+| ? | Help |
+| Esc | Back or cancel |
 
-Edits and summaries open in Pi’s editor. The standalone demo uses an external editor and has its own help screen.
+The previous x and c bindings still work for Forget and Summarize. Space is also an alias for Forget. The dashboard uses g for Skills, t for Tools, n for Snapshots, b for Remove summary and z for Reset settings. Undo covers the last 50 changes in the current process. Changing skills, tools or snapshots clears undo.
 
-The in-Pi dashboard also offers skill visibility (`s`), tool selection (`t`), named snapshots (`n`), reset (`r`), and undo compaction (`u`). Space toggles exclusion. Sidebar undo is limited to 50 changes in the current session/process and is cleared when skill/tool settings or a named snapshot change. Settings persist in Pi's session file.
+The standalone demo uses an external editor. Press i to simulate a request or q to quit.
 
 ## Reading the tower
 
-The meter shows estimated capacity used. Its colors match the blocks below it. The newest messages are at the top. Each visible block gets one row, with extra rows distributed by token count. Taller blocks show a preview. Scroll to reach earlier turns.
+The colored column fills from the bottom against the model's full context window. The dark area above it represents remaining space. The scale stays fixed when you scroll. Labels move to keep small blocks selectable even when they are too small to color a half-cell. Click a label to select a specific block or click the colored column to select a block at that height. Forgotten turns do not use active space.
 
-`~` marks blocks outside the estimated matching prefix, or an unknown baseline. Prefix estimates how much of the previous logical input still matches. A diamond marks pinned turns and an asterisk marks edits. The separate last-cache-read counter is provider-reported when available.
+The panel flags over-capacity estimates and leaves the chart unfilled when capacity is unknown. P marks protected turns and * marks edited blocks. Locked blocks are read-only. The matching prefix is an estimate. Last cache read comes from provider usage when available.
 
 The ≈ total uses UTF-8 bytes divided by four for plain text, a small per-message allowance, and serialized size for structured data. Image payloads are excluded and the panel labels those totals “text only”. Prefix matching is based on logical block fingerprints, not serialized provider requests. System/tool ordering is a display convention. Cache reuse depends on provider behavior, settings, expiry and other extensions. No cost savings are claimed.
 
@@ -94,20 +96,20 @@ The ≈ total uses UTF-8 bytes divided by four for plain text, a small per-messa
 - `src/session.mjs` records settings changes and rebuilds the active branch.
 - `bin/`: launcher and terminal renderer, including a synthetic demo.
 
-Both the sidebar and dashboard use the same validation path for context changes. Exclusion and pinning operate on whole historical turns to preserve tool-call/result pairs. Only plain-text user messages and tool results can be edited. The latest turn, ambiguous exchanges and pinned turns are protected. Original history is not rewritten.
+Both the sidebar and dashboard use the same validation path for context changes. Forget and Protect operate on whole historical turns to preserve tool-call/result pairs. Only plain-text user messages and tool results can be edited. The latest turn, ambiguous exchanges and protected turns are locked. Original history is not rewritten.
 
 ## Upgrading from 0.2
 
-Version 0.3 reads existing session settings and snapshots. New entries store changes under `context-tower/v2`. Named snapshots mark positions in the branch history. Earlier versions cannot read new changes. Existing history stays on disk and is never rewritten. Native Pi compaction clears in-memory undo and drops unavailable targets from active settings. A warning identifies missing pins.
+Version 0.3 reads existing session settings and snapshots. New entries store changes under `context-tower/v2`. Named snapshots mark positions in the branch history. Earlier versions cannot read new changes. Existing history stays on disk and is never rewritten. Native Pi compaction clears in-memory undo and drops unavailable targets from active settings. A warning identifies missing protected turns.
 
 The native panel replaces the legacy socket connection. The standalone demo still works without Pi.
 
 ## Limitations
 
-- Compaction is a reversible request-time projection, not native Pi compaction. Its draft uses excerpts, not an LLM. Applying another compaction replaces the previous boundary. Restoring a turn can duplicate material in a retained summary. Native compaction can remove previously pinned or excluded turns from the projection and may summarize hidden content. The extension cannot recover those entries yet.
+- Compaction is a reversible request-time projection, not native Pi compaction. Its draft uses excerpts, not an LLM. Applying another compaction replaces the previous boundary. Restoring a turn can duplicate material in a retained summary. Native compaction can remove previously protected or forgotten turns from the projection and may summarize forgotten content. The extension cannot recover those entries yet.
 - Skill controls require Pi's structured prompt options. Off removes discovery metadata and the extension's own loaded text, not historical copies or filesystem access. Tool selection changes declarations, not permissions. Other extensions may override settings. Loaded skills are read from registered paths (up to 256 KiB).
 - Snapshots restore context settings only, not files, executed commands or the native session tree. The sidebar samples streaming updates about every 120 ms. Mouse selection requires a terminal that forwards SGR mouse events.
-- No external telemetry is added. Session settings and summaries are stored unencrypted in local, append-only Pi history. The native panel runs in process. The standalone demo uses temporary editor files that may survive a crash. Hiding context is not an access-control or secret-erasure mechanism.
+- No external telemetry is added. Session settings and summaries are stored unencrypted in local, append-only Pi history. The native panel runs in process. The standalone demo uses temporary editor files that may survive a crash. Forgetting context is not an access-control or secret-erasure mechanism.
 - The layout adapter reads Pi 1.10’s internal `layoutRoot` to wrap its existing transcript. If that changes, use `/context-manager` while the adapter is updated.
 
 ## Verification
@@ -117,8 +119,8 @@ Run `npm test` for projection, tool integrity, cache prediction, panel interacti
 Before relying on the extension, try a disposable Pi session:
 
 1. Launch the CLI, send several harmless prompts, and check that the tower updates.
-2. Exclude an older turn, inspect the next outgoing model request locally, then restore it. Confirm the CLI transcript is unchanged.
-3. Pin, edit, compact and undo; check that the latest turn and active generation are protected.
+2. Forget an older turn, inspect the next outgoing model request locally, then restore it. Confirm the CLI transcript is unchanged.
+3. Protect, edit, summarize and undo; check that the latest turn and active generation are protected.
 4. Resume the session, change models and trigger native compaction. Verify persistence, cache reporting and warnings.
 
 Pi API reference: https://github.com/earendil-works/pi/tree/main/packages/coding-agent/docs

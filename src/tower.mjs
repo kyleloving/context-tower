@@ -168,9 +168,9 @@ export function mutate(raw, state, command) {
         s.pinned = s.pinned.includes(g.id) ? s.pinned.filter((x) => x !== g.id) : [...s.pinned, g.id];
         return s;
     }
-    if (s.pinned.includes(g.id)) throw Error('Unpin this turn first');
+    if (s.pinned.includes(g.id)) throw Error('Unprotect this turn first');
     if (action === 'hide') {
-        if (hidden(g, s)) throw Error('Turn already excluded');
+        if (hidden(g, s)) throw Error('Turn already forgotten');
         s.hidden.push(g.id);
         return s;
     }
@@ -250,9 +250,9 @@ export function inspect(raw, state, id, archive = false) {
 }
 // Rasterize a fixed token scale at two vertical samples per terminal row. Tiny blocks remain selectable via the list.
 export function raster(blocks, capacity, rows) {
-    const total = blocks.reduce((n, b) => n + b.tokens, 0),
-        scale = Math.max(1, capacity || 0, total),
-        ends = [];
+    const scale = capacity;
+    if (!(scale > 0)) return Array.from({ length: rows }, () => [-1, -1]);
+    const ends = [];
     let n = 0;
     for (const b of blocks) {
         n += b.tokens;
@@ -269,4 +269,30 @@ export function raster(blocks, capacity, rows) {
         halves[(rows - 1 - i) * 2 + 1],
         halves[(rows - 1 - i) * 2],
     ]);
+}
+
+// The chart always includes all active blocks. Only the labels scroll.
+export function towerRows(blocks, capacity, height, selected, forgotten = false) {
+    const cells = raster(blocks, forgotten ? 0 : capacity, height);
+    const rows = cells.map(([upper, lower]) => ({ upper: blocks[upper], lower: blocks[lower] }));
+    const newest = blocks.length - 1;
+    const focus = blocks.indexOf(selected);
+    const first = Math.max(
+        0,
+        Math.min(blocks.length - height, (focus < 0 ? newest : focus) - Math.floor(height / 2)),
+    );
+    const end = Math.min(blocks.length, first + height);
+    let tokens = 0,
+        bottom = height;
+    for (let i = 0; i < end; i++) {
+        const block = blocks[i];
+        const center = tokens + block.tokens / 2;
+        tokens += block.tokens;
+        if (i < first) continue;
+        const desired =
+            forgotten || !capacity ? end - i - 1 : height - 1 - Math.floor((center * height) / capacity);
+        bottom = Math.min(bottom - 1, Math.max(end - i - 1, desired));
+        rows[bottom].label = block;
+    }
+    return rows;
 }

@@ -59,8 +59,8 @@ test('tool text edit keeps stable identity but changes fingerprint', () => {
 });
 test('pin overrides hidden and prevents mutation', () => {
     const s = mutate(raw, empty(), { action: 'pin', id: key(r) });
-    assert.throws(() => mutate(raw, s, { action: 'hide', id: key(r) }), /Unpin/);
-    assert.throws(() => mutate(raw, s, { action: 'edit', id: key(r), value: 'bad' }), /Unpin/);
+    assert.throws(() => mutate(raw, s, { action: 'hide', id: key(r) }), /Unprotect/);
+    assert.throws(() => mutate(raw, s, { action: 'edit', id: key(r), value: 'bad' }), /Unprotect/);
     assert.ok(tower(raw, s, meta).blocks[4].pinned);
 });
 test('latest turn cannot be excluded, edited or compacted', () => {

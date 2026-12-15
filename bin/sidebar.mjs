@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { help as commonHelp, shortcut, actions } from '../src/controls.mjs';
 
 import { tower, prefix, mutate, inspect } from '../src/tower.mjs';
 import { render, fmt } from '../src/terminal.mjs';
@@ -34,7 +35,7 @@ const raw = [
         [
             {
                 type: 'text',
-                text: 'Testing guide\n\n1. Run the suite locally.\n2. Verify that hiding a turn preserves tool pairs.\n3. Check that undo restores the original projection.',
+                text: 'Testing guide\n\n1. Run the suite locally.\n2. Verify that forgetting a turn preserves tool pairs.\n3. Check that undo restores the original projection.',
             },
         ],
         7,
@@ -46,7 +47,7 @@ const raw = [
         [
             {
                 type: 'text',
-                text: 'PASS  Identity projection\nPASS  Tool pairs\nPASS  Latest turn protected\nPASS  Restore hidden turns\nPASS  Undo compaction\nPASS  Prefix comparison\n\n6 passed, 0 failed',
+                text: 'PASS  Identity projection\nPASS  Tool pairs\nPASS  Latest turn protected\nPASS  Restore forgotten turns\nPASS  Undo summary\nPASS  Prefix comparison\n\n6 passed, 0 failed',
             },
         ],
         9,
@@ -206,7 +207,7 @@ async function action(a) {
         return;
     }
     if (['hide', 'compact'].includes(a) && b.locked) {
-        notice = 'This block is protected';
+        notice = 'Locked block';
         draw();
         return;
     }
@@ -235,9 +236,9 @@ async function action(a) {
         if (a === 'restore') archive = false;
         notice =
             {
-                hide: 'Turn excluded',
-                pin: 'Pin toggled',
-                compact: 'Compaction applied',
+                hide: 'Turn forgotten',
+                pin: b?.pinned ? 'Unprotected' : 'Protected',
+                compact: 'Summarized',
                 edit: 'Text replaced',
                 restore: 'Turn restored',
                 undo: 'Previous settings restored',
@@ -265,32 +266,7 @@ process.stdout.write(mouse(true) + esc + '?1049h' + esc + '?25l' + esc + '2J');
 process.stdin.setRawMode(true);
 process.stdin.resume();
 process.stdin.setEncoding('utf8');
-const help = [
-    'NAVIGATION',
-    'Up / Down or k / j   Move',
-    'Click a row to select',
-    'v   Read full text',
-    'Tab   Archive / active',
-    'Esc   Back or cancel',
-    'q   Quit',
-    '',
-    'TURN ACTIONS',
-    'x twice   Hide entire turn',
-    'r twice   Restore from archive',
-    'p   Pin / unpin original',
-    'e   Edit plain text',
-    'o   Restore original text',
-    'c   Compact through turn',
-    'u   Undo last change',
-    '',
-    'READING THE TOWER',
-    'Newest blocks are first. The column on the left shows their size against capacity.',
-    'P   Pinned',
-    '*   Edited',
-    '~   Outside matching prefix or unknown baseline',
-    'Counts are token estimates. The latest turn is protected.',
-    'Enter simulates a request using the current context. All data is synthetic.',
-].join('\n');
+const help = commonHelp + '\n\ni   Simulate a request\nq   Quit demo';
 function input(s) {
     if (s === '\x03') return exit();
     const click = /^\x1b\[<(\d+);(\d+);(\d+)([mM])$/.exec(s);
@@ -310,7 +286,7 @@ function input(s) {
     }
     if (reader) {
         const page = Math.max(1, (process.stdout.rows || 30) - 4);
-        if (['q', '\x1b', '?', 'v'].includes(s)) reader = null;
+        if (['q', '\x1b', '?', 'v', '\r', '\n'].includes(s)) reader = null;
         else
             reader.offset +=
                 { k: -1, j: 1, '\x1b[A': -1, '\x1b[B': 1, '\x1b[5~': -page, '\x1b[6~': page }[s] || 0;
@@ -350,35 +326,27 @@ function input(s) {
         draw();
         return;
     }
-    if (s === '\r' && demo) {
+    if (s === 'i' && demo) {
         action('send');
         return;
     }
-    const a = {
-        x: 'hide',
-        p: 'pin',
-        e: 'edit',
-        c: 'compact',
-        v: 'inspect',
-        r: 'restore',
-        u: 'undo',
-        o: 'original',
-    }[s];
+    const a = actions[shortcut(s)];
     if (!a) return;
     if (archive && !['restore', 'inspect', 'undo'].includes(a)) {
-        notice = 'Restore archived turn first';
+        notice = 'Restore forgotten turn first';
         draw();
         return;
     }
     if (!archive && a === 'restore') {
-        notice = 'Tab opens archived turns';
+        notice = 'Tab opens Forgotten';
         draw();
         return;
     }
-    if (['hide', 'restore'].includes(a)) {
+    if (['hide', 'restore', 'original'].includes(a)) {
         const b = pick();
         if (!confirm || confirm.action !== a || confirm.id !== b?.id) {
             if (!b) return;
+            if (a === 'original') notice = 'Restore original text';
             if (a === 'restore') notice = 'Restore turn';
             if (a === 'hide') {
                 if (b.locked) {
@@ -390,7 +358,7 @@ function input(s) {
                 const group = v.blocks.filter((x) => x.group === b.group).reduce((n, x) => n + x.tokens, 0);
                 const start = v.blocks.slice(0, at).reduce((n, x) => n + x.tokens, 0);
                 const lost = v.prefix == null ? null : Math.max(0, v.prefix.tokens - start);
-                notice = `Free ${fmt(group)} / prefix loss ${fmt(lost)}`;
+                notice = `Forget turn -${fmt(group)} / est. prefix loss ${fmt(lost)}`;
             }
             confirm = { action: a, id: b.id };
             draw();
@@ -411,5 +379,5 @@ process.stdout.on('resize', () => {
 process.on('SIGTERM', exit);
 process.on('SIGHUP', exit);
 v = await rpc({ action: 'view' });
-notice = 'Try j then x twice';
+notice = 'Try j then f twice';
 draw();

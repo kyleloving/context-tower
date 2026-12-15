@@ -1,5 +1,6 @@
 import { clean, estimate, text } from './core.mjs';
-import { palette } from './tower.mjs';
+import { actions, controls, help, shortcut } from './controls.mjs';
+import { palette, towerRows } from './tower.mjs';
 
 const names = {
     system: 'System',
@@ -33,22 +34,6 @@ export function meter(blocks, capacity, width, live = 0) {
     for (const block of blocks) segment(block.tokens, block.type);
     segment(live, 'assistant');
     return bar + color('━'.repeat(width - filled), 239);
-}
-
-// Keep small blocks clickable. Distribute remaining rows by token count.
-export function allocate(items, height, selected) {
-    const start = Math.max(0, Math.min(selected - Math.floor(height / 2), items.length - height));
-    const shown = items.slice(start, start + height);
-    const total = shown.reduce((sum, b) => sum + b.tokens, 0) || 1;
-    let sum = 0,
-        used = 0;
-    return shown.map((b) => {
-        sum += b.tokens;
-        const end = Math.round(((height - shown.length) * sum) / total);
-        const rows = 1 + end - used;
-        used = end;
-        return { b, rows };
-    });
 }
 
 export function createPanel(tui, ui, handle, kit) {
@@ -129,7 +114,8 @@ export function createPanel(tui, ui, handle, kit) {
         }
         redraw();
     }
-    async function act(key) {
+    async function act(input) {
+        const key = shortcut(input);
         if (editing || disposed) return;
         if (key === 'esc') {
             if (reader || confirm) {
@@ -158,21 +144,12 @@ export function createPanel(tui, ui, handle, kit) {
             clear();
             reader = {
                 offset: 0,
-                text: 'Context controls\n\n↑ ↓   Select or scroll\nEnter   Inspect\nEsc   Back to Pi\nTab   Archive / active\np   Pin original / unpin\nx   Hide turn\nr   Restore turn\ne   Edit text\no   Restore original\nc   Compact through turn\nu   Undo\n\nEach block gets one row. Extra height tracks tokens. ~ marks an unknown or unmatched prefix. All counts are estimates.',
+                text: help,
             };
             redraw();
             return;
         }
-        const action = {
-            v: 'inspect',
-            p: 'pin',
-            x: 'hide',
-            r: 'restore',
-            e: 'edit',
-            o: 'original',
-            c: 'compact',
-            u: 'undo',
-        }[key];
+        const action = actions[key];
         if (!action || (!b && key !== 'u')) return;
         if ((archive && !['v', 'u', 'r'].includes(key)) || (!archive && key === 'r')) return;
         const req = { action, id: b?.id, revision: v.revision, archive };
@@ -183,14 +160,14 @@ export function createPanel(tui, ui, handle, kit) {
                 return;
             }
             if (v.busy || stream) throw Error('Wait for Pi to finish');
-            if (key !== 'u' && b.locked && !(key === 'p' && b.pinned)) throw Error('Protected block');
+            if (key !== 'u' && b.locked && !(key === 'p' && b.pinned)) throw Error('Locked block');
             if (['e', 'o'].includes(key) && !b.editable) throw Error('Select editable text');
-            if (['x', 'r', 'o'].includes(key) && confirm !== key) {
+            if (['f', 'r', 'o'].includes(key) && confirm !== key) {
                 clear();
                 confirm = key;
                 return;
             }
-            if (key === 'e' || key === 'c') {
+            if (key === 'e' || key === 's') {
                 const data = handle({ ...req, action: 'inspect' });
                 editing = true;
                 back();
@@ -215,12 +192,12 @@ export function createPanel(tui, ui, handle, kit) {
             clear();
             note =
                 {
-                    x: 'Hidden',
-                    p: b?.pinned ? 'Unpinned' : 'Pinned',
+                    f: 'Turn forgotten',
+                    p: b?.pinned ? 'Unprotected' : 'Protected',
                     u: 'Undone',
-                    r: 'Restored',
+                    r: 'Turn restored',
                     o: 'Original',
-                    c: 'Compacted',
+                    s: 'Summarized',
                     e: 'Edited',
                 }[key] + (change ? '  ' + (change > 0 ? '+' : '') + fmt(change) + ' tokens' : '');
         } catch (e) {
@@ -251,13 +228,22 @@ export function createPanel(tui, ui, handle, kit) {
         const ratio = v.capacity ? total / v.capacity : 0;
         row(
             pair(
-                color('▂▄▆ ', accent) + color(archive ? 'ARCHIVE' : 'CONTEXT', white, true),
+                color('▂▄▆ ', accent) + color(archive ? 'FORGOTTEN' : 'CONTEXT', white, true),
                 color(panel.focused ? 'Esc' : 'F4', accent, true) +
                     color(panel.focused ? ' Back' : ' Manage', muted),
             ),
             'toggle',
         );
-        row();
+        const balance = v.capacity - total;
+        const space = !v.capacity
+            ? 'Capacity unknown'
+            : fmt(Math.abs(balance)) + (balance < 0 ? ' over' : ' available');
+        row(
+            pair(
+                color(space, balance < 0 && v.capacity ? gold : muted),
+                color(v.archived.length ? v.archived.length + ' forgotten' : '', muted),
+            ),
+        );
         row(
             pair(
                 color('≈' + fmt(total), white, true) +
@@ -306,111 +292,117 @@ export function createPanel(tui, ui, handle, kit) {
                 title: text(stream),
                 locked: true,
             });
-        const index = Math.max(0, items.indexOf(chosen));
-        const blocks = allocate(items, Math.max(1, height), panel.focused ? index : 0);
-        if (!blocks.length) row(color(archive ? 'No archived turns' : 'Waiting for context', muted));
-        for (const { b, rows } of blocks) {
-            const active = panel.focused && b === chosen;
-            const tint = palette[b.type] ?? muted;
-            const label = archive ? b.title : b.id === 'stream' ? 'Writing…' : (names[b.type] ?? 'Other');
-            const cold = !archive && (!v.prefix || items.length - 1 - items.indexOf(b) >= v.prefix.count);
-            const flag = b.pinned ? '◆' : b.edited ? '*' : cold ? '~' : ' ';
-            const bar = color('██ ', tint);
-            const count = flag + ' ' + fmt(b.tokens);
-            const title = clean(label);
-            const selectedLine = pair(' › ' + title, count + ' ');
-            const highlight = (s) => '\x1b[1;38;5;16;48;5;' + tint + 'm' + s + '\x1b[0m';
-            row(
-                active ? highlight(selectedLine) : pair(bar + color(title, tint, true), color(count, muted)),
-                b,
-            );
-            const subtitle = clean(b.title ?? '');
-            const caption = !archive && subtitle !== title ? color(subtitle, muted) : '';
-            for (let i = 1; i < rows; i++) {
-                row(bar + (i === 1 ? caption : ''), b);
-            }
+        const blocks = [...items].reverse();
+        const chart = towerRows(blocks, v.capacity, height, panel.focused ? chosen : undefined, archive);
+        const tint = (block) => (block ? (palette[block.type] ?? muted) : 236);
+        for (const [i, cell] of chart.entries()) {
+            const { upper, lower, label: b } = cell;
+            const stripe = archive
+                ? ''
+                : !v.capacity
+                  ? color('┊   ', muted)
+                  : '\x1b[38;5;' + tint(upper) + ';48;5;' + tint(lower) + 'm▀▀▀\x1b[0m ';
+            const room = w - (archive ? 0 : 4);
+            const target = lower ?? upper;
+            let caption = '';
+            if (b) {
+                const name = archive ? b.title : b.id === 'stream' ? 'Writing…' : (names[b.type] ?? 'Other');
+                const flag = b.pinned ? 'P ' : b.edited ? '* ' : '';
+                const count = flag + fmt(b.tokens);
+                const active = panel.focused && b === chosen;
+                const title = fit((active ? '› ' : '  ') + clean(name), Math.max(1, room - count.length - 1));
+                caption = active
+                    ? '\x1b[7m' + title + count + ' \x1b[0m'
+                    : color(title, archive ? muted : tint(b), true) + color(count, muted);
+            } else if (!items.length && i === 0)
+                caption = color(archive ? 'No forgotten turns' : 'Waiting for context', muted);
+            else if (i === 0 && !target && !archive && v.capacity && total < v.capacity)
+                caption = color('  Available', muted);
+            else if (target && chart[i - 1]?.label === target)
+                caption = color('  ' + clean(target.title ?? ''), muted);
+            row(stripe + caption, { block: b ?? target, bar: target });
         }
-        while (lines.length < h - (detail ? 8 : 2)) row();
         rule();
         if (detail) {
-            row(color(clean(chosen?.title || 'Archive empty'), white, true), 'v');
+            const group = chosen?.group ? v.blocks.filter((item) => item.group === chosen.group) : [];
+            const size = group.reduce((n, item) => n + item.tokens, 0);
+            row(
+                color(clean(chosen?.title || (archive ? 'No forgotten turns' : 'No blocks')), white, true),
+                'v',
+            );
             row(
                 color(
                     v.busy
                         ? 'Running · read only'
                         : archive
-                          ? 'Excluded turn'
+                          ? 'Forgotten turn'
                           : chosen?.pinned
-                            ? 'Pinned original'
+                            ? 'Protected original'
                             : chosen?.locked
-                              ? 'Protected'
-                              : chosen?.editable
-                                ? 'Editable text'
-                                : 'Historical turn',
+                              ? 'Locked'
+                              : chosen
+                                ? 'Turn · ' +
+                                  group.length +
+                                  (group.length === 1 ? ' msg · ' : ' msgs · ') +
+                                  fmt(size) +
+                                  ' tokens'
+                                : '',
                     muted,
                 ),
             );
-            const actions = !chosen
-                ? []
-                : archive
-                  ? [['r', 'Restore']]
-                  : chosen.pinned
-                    ? [['p', 'Unpin']]
-                    : chosen.locked
-                      ? []
-                      : [
-                            ['p', 'Pin'],
-                            ['x', 'Hide'],
-                        ];
             const buttons = (entries) => {
                 let s = '';
                 const targets = [];
                 for (const [key, label] of entries) {
+                    if (s) s += '  ';
                     const start = visibleWidth(s);
-                    s += color(key, accent, true) + ' ' + color(label, white) + '  ';
+                    s += color(key, accent, true) + ' ' + color(label, white);
                     targets.push({ start, end: visibleWidth(s), key });
                 }
                 row(s, targets);
             };
-            buttons([['v', 'Read'], ...(v.busy ? [] : actions)]);
+            const editable = chosen && !v.busy && !archive && !chosen.locked;
+            const primary = chosen ? [controls('v')] : [];
+            if (chosen && !v.busy) {
+                if (archive) primary.push(controls('r'));
+                else if (editable || chosen.pinned) primary.push(controls('p', chosen));
+            }
+            buttons(primary);
             buttons(
-                !archive && chosen && !chosen.locked && !v.busy
-                    ? [
-                          ...(chosen.editable ? [['e', 'Edit']] : []),
-                          ['c', 'Compact'],
-                          ...(chosen.edited ? [['o', 'Reset']] : []),
-                      ]
-                    : [],
+                editable ? [controls('f'), ...(chosen.editable ? [controls('e')] : []), controls('s')] : [],
             );
-            buttons([
-                ['tab', archive ? 'Active' : 'Archive'],
-                ...(v.canUndo ? [['u', 'Undo']] : []),
-                ['?', 'Help'],
-            ]);
+            if (!confirm)
+                buttons([
+                    ['Tab', archive ? 'Active' : 'Forgotten'],
+                    ...(v.canUndo && !v.busy ? [controls('u')] : []),
+                ]);
             if (confirm) {
-                const group = v.blocks.filter((item) => item.group === chosen?.group);
-                const size = group.reduce((n, item) => n + item.tokens, 0);
                 const first = v.blocks.indexOf(group[0]);
                 const lost = v.prefix
                     ? v.blocks.slice(first, v.prefix.count).reduce((n, item) => n + item.tokens, 0)
                     : null;
+                row(color(confirm === 'f' ? 'Est. prefix loss ' + fmt(lost) : 'Review change', muted));
                 row(
                     color(
-                        confirm === 'x'
-                            ? 'x Hide −' + fmt(size) + '  prefix −' + fmt(lost)
+                        confirm === 'f'
+                            ? 'Forget turn · −' + fmt(size) + ' tokens'
                             : confirm === 'r'
                               ? 'r Restore turn?'
-                              : 'o Reset edit?',
+                              : 'o Restore original?',
                         gold,
                     ),
                     confirm,
                 );
-            } else row(color(clean(note || v.warning), gold));
+            } else
+                row(
+                    color(clean(note || v.warning || (chosen?.edited ? 'o Restore original' : '')), gold),
+                    chosen?.edited && !note && !v.warning ? 'o' : undefined,
+                );
         }
-        const hint = !detail && confirm ? confirm + ' again to confirm' : '↑↓ Select   Esc Back';
+        const hint = confirm ? confirm + ' again · Esc Cancel' : '↑↓ Select   ? Help';
         row(
-            color(panel.focused ? hint : v.busy ? '● Working' : 'Click a block to inspect', muted),
-            panel.focused ? 'esc' : 'toggle',
+            color(panel.focused ? hint : v.busy ? '● Working' : 'Click a block to select', muted),
+            panel.focused ? (confirm ? 'esc' : '?') : 'toggle',
         );
         return lines.slice(0, h);
     }
@@ -450,8 +442,10 @@ export function createPanel(tui, ui, handle, kit) {
                         const key = hit.find((t) => e.x - 2 >= t.start && e.x - 2 < t.end)?.key;
                         if (key) void act(key);
                     } else if (typeof hit === 'string') void act(hit);
-                    else if (hit.id !== 'stream') {
-                        selected = hit.id;
+                    else {
+                        const block = e.x < 5 && !archive ? (hit.bar ?? hit.block) : hit.block;
+                        if (!block || block.id === 'stream') return { handled: true };
+                        selected = block.id;
                         clear();
                         if (e.clickCount >= 2) void act('v');
                         redraw();

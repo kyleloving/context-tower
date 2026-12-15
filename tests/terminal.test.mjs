@@ -35,8 +35,8 @@ test('the selected row stays visible without overflowing the pane', () => {
 
 test('wide preview, empty archive and confirmation are visible', () => {
     assert.match(screen({ preview: 'Full preview' }).rows.join(''), /Full preview/);
-    assert.match(screen({ archive: true }).rows.join(''), /Archive empty/);
-    assert.match(screen({ w: 20, confirm: { action: 'hide' } }).rows.at(-2), /x Hide again/);
+    assert.match(screen({ archive: true }).rows.join(''), /No forgotten turns/);
+    assert.match(screen({ w: 20, confirm: { action: 'hide' } }).rows.at(-2), /f Forget again/);
 });
 
 test('reader clamps scrolling and strips terminal control characters', () => {

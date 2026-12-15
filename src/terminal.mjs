@@ -1,4 +1,5 @@
-import { raster, palette } from './tower.mjs';
+import { controls } from './controls.mjs';
+import { towerRows, palette } from './tower.mjs';
 
 const ink = 255,
     muted = 110,
@@ -9,7 +10,7 @@ const ink = 255,
     panel = 235;
 const labels = {
     system: 'System',
-    tools: 'Tools',
+    tools: 'Tool definitions',
     query: 'You',
     assistant: 'Assistant',
     skill: 'Skill',
@@ -97,7 +98,7 @@ export function render({ v, w, h, demo, archive, sel, notice, confirm, reader, p
     const ratio = v.capacity ? v.total / v.capacity : null;
     const used = fmt(v.total) + '/' + fmt(v.capacity || null);
     pair(
-        (narrow ? '' : 'Context   ') + used,
+        (narrow ? '' : 'Est. context   ') + used,
         ratio == null ? 'est' : Math.round(100 * ratio) + '%',
         ratio > 0.9 ? gold : ink,
     );
@@ -109,13 +110,13 @@ export function render({ v, w, h, demo, archive, sel, notice, confirm, reader, p
     );
     if (!short) {
         const metrics =
-            'Prefix ' + fmt(p) + (w >= 32 ? '   Cold ' + fmt(p == null ? null : v.total - p) : '');
+            'Est. prefix ' + fmt(p) + (w >= 32 ? '   Outside ' + fmt(p == null ? null : v.total - p) : '');
         if (w >= 48) pair(metrics, 'Last cache read ' + fmt(cache), muted);
         else row(metrics, muted);
     }
     const left = wide ? Math.min(60, Math.floor(w * 0.54)) : w;
     const right = w - left;
-    const title = archive ? 'Archive' : 'Active';
+    const title = archive ? 'Forgotten' : 'Active';
     const count = b ? index + 1 + '/' + items.length : '0';
     const head = title + ' ' + count;
     lines.push(
@@ -123,17 +124,17 @@ export function render({ v, w, h, demo, archive, sel, notice, confirm, reader, p
             (wide ? paint(fit('  SELECTED ' + (archive ? 'TURN' : 'BLOCK'), right), muted, panel) : ''),
     );
     const rows = h - lines.length - (short ? 2 : 4) - (!wide && !short ? 2 : 0);
-    const start = Math.max(0, Math.min(index - Math.floor(rows / 2), items.length - rows));
+
     const bar = archive ? 0 : left >= 36 ? 4 : left >= 22 ? 2 : 0;
-    const cells = raster(v.blocks, v.capacity, rows);
+    const cells = towerRows(archive ? [...items].reverse() : v.blocks, v.capacity, rows, b, archive);
     const status = !b
         ? ''
         : archive
-          ? 'Excluded turn'
+          ? 'Forgotten turn'
           : b.pinned
-            ? 'Pinned'
+            ? 'Protected'
             : b.locked
-              ? 'Protected'
+              ? 'Locked'
               : b.editable
                 ? 'Editable'
                 : 'View only';
@@ -148,29 +149,23 @@ export function render({ v, w, h, demo, archive, sel, notice, confirm, reader, p
         const excerpt = wrap((preview || b.title || type).slice(0, 1500), right - 4);
         for (const line of excerpt.slice(0, Math.max(1, rows - 6))) field(line);
         field('');
-        field('v  Read full text', muted);
+        field('Enter  Inspect', muted);
     }
     for (let i = 0; i < rows; i++) {
-        const item = items[start + i],
-            selected = !!item && i + start === index;
+        const item = cells[i].label,
+            selected = !!item && item === b;
         const bg = selected ? 24 : navy;
         let line = '';
         if (bar) {
-            const [top, bottom] = cells[i];
-            const color = (j) => (j < 0 ? 237 : (palette[v.blocks[j].type] ?? muted));
+            const { upper: top, lower: bottom } = cells[i];
+            const color = (j) => (!j ? 237 : (palette[j.type] ?? muted));
             line = paint(' ') + paint('▀'.repeat(bar - 1), color(top), color(bottom));
         }
         const space = left - bar;
         if (item) {
             hits.set(lines.length + 1, item.id);
             const name = archive ? item.title : (labels[item.type] ?? 'Other');
-            const flag = item.pinned
-                ? 'P'
-                : item.edited
-                  ? '*'
-                  : !archive && (!v.prefix || items.length - 1 - start - i >= v.prefix.count)
-                    ? '~'
-                    : ' ';
+            const flag = item.pinned ? 'P' : item.edited ? '*' : ' ';
             const color = selected ? ink : (palette[item.type] ?? muted);
             const label = !archive && space >= 32 ? name.padEnd(10) + ' ' + item.title : name;
             line += paint(selected ? ' >' : '  ', mint, bg, true) + paint(flag + ' ', gold, bg);
@@ -179,7 +174,7 @@ export function render({ v, w, h, demo, archive, sel, notice, confirm, reader, p
                 paint(fit(fmt(item.tokens).padStart(6), 6) + ' ', selected ? ink : muted, bg);
         } else {
             line += paint(
-                fit(!items.length && i === 0 ? (archive ? ' Archive empty' : ' No blocks') : '', space),
+                fit(!items.length && i === 0 ? (archive ? ' No forgotten turns' : ' No blocks') : '', space),
                 muted,
             );
         }
@@ -189,39 +184,45 @@ export function render({ v, w, h, demo, archive, sel, notice, confirm, reader, p
         row(b?.title || (archive ? 'Tab to return' : ''), ink, panel, true);
         row(status, gold, panel);
     }
-    const keys = !b
-        ? 'Tab switch'
-        : v.busy
-          ? 'v Read  /  Busy'
-          : archive
-            ? 'r Restore  v Read'
-            : b.pinned
-              ? 'p Unpin  v Read'
-              : b.locked
-                ? 'v Read  /  Locked'
-                : 'x Hide  p Pin' + (b.editable ? '  e Edit' : '') + '  c Compact  v Read';
+    const keys = (
+        !b
+            ? []
+            : archive
+              ? ['r', 'v']
+              : b.pinned
+                ? ['p', 'v']
+                : b.locked
+                  ? ['v']
+                  : ['f', 'p', ...(b.editable ? ['e'] : []), 's', 'v', ...(b.edited ? ['o'] : [])]
+    )
+        .map((k) => controls(k, b).join(' '))
+        .join('  ');
     if (!short) {
         row(keys + (v.canUndo ? '  u Undo' : ''), mint);
         row(
             narrow
-                ? 'Tab ' + (archive ? 'active' : 'archive')
+                ? 'Tab ' + (archive ? 'Active' : 'Forgotten')
                 : 'Up/Down move   Tab ' +
-                      (archive ? 'active' : 'archive') +
+                      (archive ? 'Active' : 'Forgotten') +
                       ' (' +
                       v.archived.length +
                       ')' +
-                      (demo ? '   Enter simulate request' : ''),
+                      (demo ? '   i Simulate request' : ''),
             muted,
         );
     }
     const hint = confirm
-        ? (confirm.action === 'hide' ? 'x Hide' : 'r Restore') + ' again' + (w >= 32 ? '  /  ' + notice : '')
+        ? (confirm.action === 'hide'
+              ? 'f Forget'
+              : confirm.action === 'original'
+                ? 'o Original'
+                : 'r Restore') +
+          ' again' +
+          (w >= 32 ? '  /  ' + notice : '')
         : notice || v.warning || (short ? keys : '');
     row(hint, confirm ? navy : gold, confirm ? gold : navy, !!confirm);
     row(
-        w < 30
-            ? '? Help  q Quit'
-            : '? All keys    q Quit' + (w >= 55 ? '      ~ Outside matching prefix' : ''),
+        w < 30 ? '? Help  q Quit' : '? All keys    q Quit' + (w >= 55 ? '      P Protected    * Edited' : ''),
         muted,
         panel,
     );

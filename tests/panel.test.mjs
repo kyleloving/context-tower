@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { stripVTControlCharacters as strip } from 'node:util';
-import { allocate, createPanel, meter } from '../src/panel.mjs';
+import { towerRows } from '../src/tower.mjs';
+import { createPanel, meter } from '../src/panel.mjs';
 
 test('the meter keeps a fixed width for streaming, overflow and unknown capacity', () => {
     const blocks = Array.from({ length: 100 }, () => ({ type: 'query', tokens: 1 }));
@@ -11,13 +12,23 @@ test('the meter keeps a fixed width for streaming, overflow and unknown capacity
     assert.equal(strip(meter([], 0, 30)), '┄'.repeat(30));
 });
 
-test('tower gives tiny blocks a row and allocates remaining height by size', () => {
-    const blocks = [1, 8, 1].map((tokens) => ({ tokens }));
-    assert.deepEqual(
-        allocate(blocks, 13, 0).map((x) => x.rows),
-        [2, 9, 2],
-    );
-    assert.equal(allocate(blocks, 1, 2)[0].b, blocks[2]);
+test('tower leaves three quarters of a 1000-token window empty at 250 tokens', () => {
+    const blocks = [{ tokens: 100 }, { tokens: 150 }];
+    const rows = towerRows(blocks, 1000, 20);
+    assert.equal(rows.filter((row) => row.upper || row.lower).length, 5);
+    assert.equal(rows.at(-1).lower, blocks[0]);
+    assert.equal(rows[15].upper, blocks[1]);
+});
+test('scrolling labels never rescales the chart or hides the selected label', () => {
+    const blocks = Array.from({ length: 30 }, () => ({ tokens: 1 }));
+    const chart = (selected) => towerRows(blocks, 600, 10, selected);
+    const bars = (rows) => rows.map(({ upper, lower }) => [upper, lower]);
+    for (const block of blocks) {
+        assert.ok(chart(block).some((r) => r.label === block));
+        assert.deepEqual(bars(chart(block)), bars(chart()));
+    }
+    assert.ok(towerRows(blocks, 0, 10).every((row) => !row.lower && !row.upper));
+    assert.equal(towerRows(blocks, 10, 5)[0].upper, blocks[9]);
 });
 
 function fixture() {
@@ -66,8 +77,8 @@ function fixture() {
 test('native tower protects the newest message and returns focus to Pi', () => {
     const { panel, tui, editor, calls } = fixture();
     panel.toggle();
-    panel.handleInput('x');
-    panel.handleInput('x');
+    panel.handleInput('f');
+    panel.handleInput('f');
     assert.equal(calls.length, 0);
     panel.handleInput('escape');
     assert.equal(tui.target, editor);
@@ -95,11 +106,41 @@ test('mouse selection previews prefix impact before submitting a revision-bound 
     assert.equal(rows.length, 26);
     const y = rows.findIndex((s) => s.includes('You') && s.includes('100'));
     assert.ok(y > 0);
-    panel.handleMouse({ type: 'click', button: 'left', x: 4, y });
-    panel.handleInput('x');
+    panel.handleMouse({ type: 'click', button: 'left', x: 7, y });
+    panel.handleInput('f');
     assert.equal(calls.length, 0);
-    assert.match(panel.render(33).map(strip).join('\n'), /prefix −100/);
-    panel.handleInput('x');
+    assert.match(panel.render(33).map(strip).join('\n'), /Est. prefix loss 100/);
+    panel.handleInput('f');
     assert.deepEqual(calls, [{ action: 'hide', id: 'old', revision: 'rev', archive: false }]);
+    panel.dispose();
+});
+
+test('standard width keeps all selected block actions visible', () => {
+    const { panel } = fixture();
+    panel.toggle();
+    panel.handleInput('down');
+    const screen = panel.render(33).map(strip).join('\n');
+    assert.match(screen, /Enter Inspect  p Protect/);
+    assert.match(screen, /f Forget  e Edit  s Summarize/);
+    assert.match(screen, /Turn · 1 msg · 100 tokens/);
+    panel.dispose();
+});
+
+test('clicking Tab and Enter preserves forgotten order and inspects the selected block', () => {
+    const { panel, view, calls } = fixture();
+    view.archived = [...view.blocks];
+    panel.toggle();
+    function click(label) {
+        const rows = panel.render(33).map(strip);
+        const y = rows.findIndex((line) => line.includes(label));
+        assert.ok(y >= 0, label);
+        panel.handleMouse({ type: 'click', button: 'left', x: 3, y });
+    }
+    click('Tab Forgotten');
+    const first = panel.render(33).map(strip);
+    assert.match(first.join(' '), /FORGOTTEN/);
+    assert.deepEqual(panel.render(33).map(strip), first);
+    click('Enter Inspect');
+    assert.deepEqual(calls, [{ action: 'inspect', id: 'old', revision: 'rev', archive: true }]);
     panel.dispose();
 });
